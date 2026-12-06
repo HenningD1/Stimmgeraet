@@ -59,7 +59,7 @@ select:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid 
   border-bottom:1px solid var(--line)}
 .zone{position:absolute;left:48%;width:4%;top:0;bottom:0;background:color-mix(in srgb,var(--ok) 22%,transparent);border-radius:4px}
 #mark{position:absolute;top:-4px;bottom:-4px;width:6px;margin-left:-3px;left:50%;border-radius:3px;background:var(--mut);transition:left .12s linear,background .2s;opacity:.35}
-.scale{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin:2px 0 0;font-variant-numeric:tabular-nums}
+.scale span:last-child{text-align:right}.scale{display:grid;grid-template-columns:1fr auto 1fr;font-size:13px;color:var(--mut);margin:2px 0 0;font-variant-numeric:tabular-nums}
 #dir{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 #dir b{font-size:20px;font-weight:600}
 #dir span{color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -81,12 +81,15 @@ select:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid 
 </section>
 
 <style>
-.go{display:block;width:100%;min-height:54px;margin:14px 0 6px;border:0;border-radius:14px;background:var(--felt);color:#fff;font-weight:600;font-size:17px;cursor:pointer}
+.btns{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:10px;margin:14px 0 6px}
+.go{display:block;width:100%;min-height:54px;margin:0;border:0;border-radius:14px;background:var(--felt);color:#fff;font-weight:600;font-size:17px;cursor:pointer}
 .go.on{background:var(--ink);color:var(--bg)}
+.pl{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.pl.on{background:var(--ok);border-color:var(--ok);color:#fff}
 #err{color:var(--felt);font-size:14px;min-height:0}
 #err:not(:empty){margin:6px 0 10px}
 </style>
-<button id="go" class="go">Mikrofon starten</button>
+<div class="btns"><button id="go" class="go">Mikrofon starten</button><button id="play" class="go pl">♪ Ton spielen</button></div>
 <div id="err" role="alert"></div>
 
 <style>
@@ -144,16 +147,19 @@ const STR=['Mit dem A anfangen, danach die anderen Saiten.',
   '„Reine Quinten“ ist die übliche Streicherstimmung: benachbarte Saiten klingen dann schwebungsfrei. Aus = gleichstufig wie beim Klavier.',
   'Kleine Korrekturen mit dem Feinstimmer (im Uhrzeigersinn = höher), größere am Wirbel. Den Wirbel beim Drehen leicht in den Wirbelkasten drücken, damit er hält.',
   'Saite zupfen oder lang und ruhig streichen, Handy in die Nähe halten.',
-  'Saite antippen, um sie festzulegen – dann wird nur noch gegen diese Saite gemessen.'];
+  'Saite antippen, um sie festzulegen – dann wird nur noch gegen diese Saite gemessen.',
+  '„♪ Ton spielen“ spielt die gewählte Saite als Referenz. Solange der Ton läuft, ist das Mikrofon pausiert.'];
 const TIPS={
   klavier:['In der Mittellage hat jeder Ton drei Saiten: zwei mit Gummikeil abdämpfen, eine mit dem Gerät stimmen, die übrigen nach Gehör schwebungsfrei dazustimmen.',
     'Stimmhammer im Uhrzeigersinn = höher. Nur winzige Bewegungen, am besten von unten an den Ton heranziehen – so sitzt der Wirbel stabiler.',
     'Taste kräftig anschlagen und halten. Im Bass wird manchmal die Oktave falsch erkannt: dann die Taste unten antippen, um sie als Ziel festzulegen.',
-    'Gemessen wird gleichstufig ohne Spreizung. In tiefen und hohen Lagen Oktaven nach Gehör nachkorrigieren (Bass minimal tiefer, Diskant minimal höher).'],
+    'Gemessen wird gleichstufig ohne Spreizung. In tiefen und hohen Lagen Oktaven nach Gehör nachkorrigieren (Bass minimal tiefer, Diskant minimal höher).',
+    '„♪ Ton spielen“ spielt die gewählte Taste als Referenz – gut, um nach Gehör auf Schwebungsfreiheit zu stimmen. Tiefe Basstöne geben Handylautsprecher kaum wieder.'],
   geige:STR,bratsche:STR,cello:STR,
   gitarre:['Standardstimmung E – A – D – G – H – E (tief nach hoch).',
     'Mechanik so drehen, dass die Saite straffer wird = höher. Von unten an den Ton heranstimmen, dann hält die Stimmung besser.',
-    'Saite antippen, um sie festzulegen – dann wird nur noch gegen diese Saite gemessen.'],
+    'Saite antippen, um sie festzulegen – dann wird nur noch gegen diese Saite gemessen.',
+    '„♪ Ton spielen“ spielt die gewählte Saite als Referenz. Solange der Ton läuft, ist das Mikrofon pausiert.'],
   chrom:['Zeigt jeden Ton mit seiner Abweichung an – für alle Instrumente ohne eigenen Modus.',
     'Ein Ton nach dem anderen spielen und ausklingen lassen.']
 };
@@ -204,6 +210,45 @@ function detect(x,sr,minF){
 
 let ctx=null,an=null,stream=null,buf=null,timer=null,wake=null;
 let lock=null,hist=[],lastT=0,lastM=null;
+let pctx=null,osc=null,pg=null,playing=false,resume=false;
+function tgtNote(){const I=INST[S.inst];return lock??lastM??I.ref??(I.s?I.s[0]:69)}
+function hl(m){
+  document.querySelectorAll('#pick .on').forEach(e=>e.classList.remove('on'));
+  document.querySelector(`#pick [data-n="${m}"]`)?.classList.add('on');
+  if(INST[S.inst].keys)scrollKey(m,true);
+}
+function showTone(){
+  if(!playing)return;
+  const m=tgtNote(),f=fT(m);
+  osc.frequency.setTargetAtTime(f,pctx.currentTime,0.01);
+  $('note').textContent=name(m);$('hz').textContent=fmt(f,1)+' Hz';
+  $('sub').textContent=(INST[S.inst].keys?`Taste ${m-20} · `:'')+'Referenzton · '+fmt(f,1)+' Hz';
+  $('dirT').textContent='Referenzton läuft';$('dirC').textContent='';
+  $('read').dataset.k='';$('read').classList.remove('stale');$('mark').style.left='50%';
+  hl(m);
+}
+function playOn(){
+  if(timer){resume=true;stop()}
+  pctx=pctx||new (window.AudioContext||window.webkitAudioContext)();
+  pctx.resume();
+  osc=pctx.createOscillator();
+  /* Grundton plus leise Obertöne: auch auf Handylautsprechern gut hörbar */
+  osc.setPeriodicWave(pctx.createPeriodicWave(new Float32Array([0,1,.45,.25,.12,.06]),new Float32Array(6)));
+  pg=pctx.createGain();pg.gain.value=0;
+  osc.connect(pg);pg.connect(pctx.destination);
+  osc.frequency.value=fT(tgtNote());osc.start();
+  pg.gain.setTargetAtTime(0.3,pctx.currentTime,0.03);
+  playing=true;$('play').classList.add('on');$('play').textContent='■ Ton stoppen';
+  showTone();
+}
+function playOff(){
+  if(!playing)return;
+  const o=osc;pg.gain.setTargetAtTime(0,pctx.currentTime,0.03);
+  setTimeout(()=>{try{o.stop()}catch(e){}},250);
+  playing=false;$('play').classList.remove('on');$('play').textContent='♪ Ton spielen';
+  $('dirT').textContent='Bereit';
+  if(resume){resume=false;start()}
+}
 
 function renderPick(){
   const I=INST[S.inst],p=$('pick');
@@ -256,12 +301,7 @@ function show(f){
   $('dirT').textContent=t;
   $('dirC').textContent=(c>0?'+':c<0?'−':'')+fmt(a,1)+' Cent';
   $('read').dataset.k=k;
-  if(m!==lastM){
-    document.querySelectorAll('#pick .on').forEach(e=>e.classList.remove('on'));
-    document.querySelector(`#pick [data-n="${m}"]`)?.classList.add('on');
-    if(I.keys)scrollKey(m,true);
-    lastM=m;
-  }
+  if(m!==lastM){hl(m);lastM=m}
 }
 
 function tick(){
@@ -307,16 +347,18 @@ function stop(){
   $('lvl').style.width='0';$('read').classList.add('stale');
 }
 
-$('go').addEventListener('click',()=>timer?stop():start());
+$('go').addEventListener('click',()=>{if(timer)stop();else{resume=false;playOff();start()}});
+$('play').addEventListener('click',()=>playing?playOff():playOn());
 $('inst').value=S.inst;
-$('inst').addEventListener('change',e=>{S.inst=e.target.value;lock=null;hist=[];lastM=null;save();renderPick();$('read').dataset.k='';$('note').textContent='–'});
+$('inst').addEventListener('change',e=>{S.inst=e.target.value;lock=null;hist=[];lastM=null;save();renderPick();$('read').dataset.k='';$('note').textContent='–';showTone()});
 $('a4').value=S.a4;
-$('a4').addEventListener('change',e=>{const v=parseFloat(String(e.target.value).replace(',','.'));if(v>=415&&v<=466){S.a4=v;save();renderPick()}else e.target.value=S.a4});
+$('a4').addEventListener('change',e=>{const v=parseFloat(String(e.target.value).replace(',','.'));if(v>=415&&v<=466){S.a4=v;save();renderPick();showTone()}else e.target.value=S.a4});
 $('pure').checked=S.pure;
-$('pure').addEventListener('change',e=>{S.pure=e.target.checked;save();renderPick()});
+$('pure').addEventListener('change',e=>{S.pure=e.target.checked;save();renderPick();showTone()});
 $('pick').addEventListener('click',e=>{
   const el=e.target.closest('[data-n]');if(!el)return;
   const n=+el.dataset.n;lock=lock===n?null:n;hist=[];markLock();
+  if(playing){if(lock==null)lastM=n;showTone()}
 });
 document.addEventListener('visibilitychange',async()=>{if(timer&&document.visibilityState==='visible'){try{wake=await navigator.wakeLock?.request('screen')}catch(e){}}});
 renderPick();
