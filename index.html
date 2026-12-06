@@ -127,7 +127,7 @@ details ul{margin:0 0 12px;padding-left:20px}details li{margin:6px 0}
   <label id="pureL"><input type="checkbox" id="pure" checked> reine Quinten</label>
 </div>
 <details id="tips"><summary>So gehst du vor</summary><ul id="tipsL"></ul></details>
-<p class="foot">Die Messung läuft nur auf diesem Gerät, es wird nichts aufgezeichnet oder gesendet. Mikrofonzugriff braucht eine https-Adresse.</p>
+<p class="foot">Die Messung läuft nur auf diesem Gerät, es wird nichts aufgezeichnet oder gesendet. Mikrofonzugriff braucht eine https-Adresse. Kein Ton zu hören? Lautstärke prüfen – am PC auch, ob Windows andere Töne während Mikrofonnutzung absenkt.</p>
 
 </div>
 <script>
@@ -191,13 +191,18 @@ function detect(x,sr,minF){
   if(tau<0){let b=1;for(let t=tMin;t<=tMax;t++)if(c[t]<b){b=c[t];tau=t}if(b>0.4||tau<0)return{rms}}
   const par=(a,b,cc)=>{const den=a-2*b+cc;return den>0?(a-cc)/(2*den):0};
   let T=tau+par(d[tau-1],d[tau],d[tau+1]);
-  /* Obertöne (beim Klavier gespreizt) dämpfen: 2× Tiefpass knapp über dem Grundton */
-  const fc=Math.min(0.45*sr,1.3*sr/T),w=Math.tan(Math.PI*fc/sr),q=Math.SQRT1_2,nn=1/(1+w/q+w*w);
+  /* Obertöne (beim Klavier gespreizt) dämpfen: 4× Tiefpass knapp über dem Grundton */
+  const fc=Math.min(0.45*sr,1.2*sr/T),w=Math.tan(Math.PI*fc/sr),q=Math.SQRT1_2,nn=1/(1+w/q+w*w);
   const b0=w*w*nn,b1=2*b0,a1=2*(w*w-1)*nn,a2=(1-w/q+w*w)*nn;
-  for(let p=0;p<2;p++){let x1=0,x2=0,y1=0,y2=0;for(let i=0;i<N;i++){const xi=y[i],o=b0*xi+b1*x1+b0*x2-a1*y1-a2*y2;x2=x1;x1=xi;y2=y1;y1=o;y[i]=o}}
-  const s0=Math.max(0,Math.min(Math.round(2.5*sr/fc),N-W-Math.ceil(2*T)-6));
+  for(let p=0;p<4;p++){let x1=0,x2=0,y1=0,y2=0;for(let i=0;i<N;i++){const xi=y[i],o=b0*xi+b1*x1+b0*x2-a1*y1-a2*y2;x2=x1;x1=xi;y2=y1;y1=o;y[i]=o}}
+  const s0=Math.max(0,Math.min(Math.round(4*sr/fc),N-W-Math.ceil(2*T)-6));
   const dr=L=>{let s=0;for(let i=s0;i<s0+W;i++){const v=y[i]-y[i+L];s+=v*v}return s};
   const maxL=N-W-3-s0;
+  /* Grobschätzung auf dem gefilterten Signal nachziehen (±3 %) */
+  if(s0>=Math.round(4*sr/fc)){const lo=Math.max(2,Math.floor(T*0.97)),hi=Math.min(maxL-2,Math.ceil(T*1.03)),v0={};let bL=lo,bv=Infinity;
+   for(let L=lo-1;L<=hi+1;L++)v0[L]=dr(L);
+   for(let L=lo;L<=hi;L++)if(v0[L]<bv){bv=v0[L];bL=L}
+   T=bL+par(v0[bL-1],v0[bL],v0[bL+1]);}
   for(let k=2;k*T<maxL;k*=2){
     const L0=Math.round(k*T);let bL=L0,bv=Infinity;const vs={};
     for(let L=L0-2;L<=L0+2;L++){const v=dr(L);vs[L]=v;if(v<bv){bv=v;bL=L}}
@@ -210,41 +215,122 @@ function detect(x,sr,minF){
 
 let ctx=null,an=null,stream=null,buf=null,timer=null,wake=null;
 let lock=null,hist=[],lastT=0,lastM=null;
-let pctx=null,osc=null,pg=null,playing=false,resume=false;
+let pctx=null,out=null,voice=null,playing=false,resume=false,rTimer=null,noiseB=null;
+const cache=new Map();
+const KIND={klavier:'piano',chrom:'piano',gitarre:'guitar',geige:'bow',bratsche:'bow',cello:'bow'};
+const BODY={geige:1,bratsche:0.8,cello:0.42};
 function tgtNote(){const I=INST[S.inst];return lock??lastM??I.ref??(I.s?I.s[0]:69)}
 function hl(m){
   document.querySelectorAll('#pick .on').forEach(e=>e.classList.remove('on'));
   document.querySelector(`#pick [data-n="${m}"]`)?.classList.add('on');
   if(INST[S.inst].keys)scrollKey(m,true);
 }
+function setSession(t){try{if(navigator.audioSession)navigator.audioSession.type=t}catch(e){}}
+function audio(){
+  if(pctx)return pctx;
+  pctx=new (window.AudioContext||window.webkitAudioContext)();
+  const comp=pctx.createDynamicsCompressor();
+  comp.threshold.value=-20;comp.ratio.value=4;comp.attack.value=0.003;comp.release.value=0.25;
+  out=pctx.createGain();out.gain.value=1.4;out.connect(comp);comp.connect(pctx.destination);
+  return pctx;
+}
+
+/* Angeschlagene/gezupfte Saite: additive Synthese mit exakter Grundfrequenz.
+   Klavier: leicht gespreizte Obertöne, Hammer bei ~1/7 der Saite, zweistufiges Abklingen.
+   Gitarre: Anzupfen bei ~1/5 der Saite, obere Teiltöne klingen schneller ab. */
+function strikeBuf(f,kind){
+  const key=kind+f.toFixed(3);if(cache.has(key))return cache.get(key);
+  const sr=pctx.sampleRate,m=69+12*Math.log2(f/440),pno=kind==='piano';
+  const dur=pno?Math.max(1.8,Math.min(4,4-(m-48)*0.04)):Math.max(1.6,Math.min(3,3-(m-40)*0.03));
+  const n=Math.floor(sr*dur),b=pctx.createBuffer(1,n,sr),x=b.getChannelData(0);
+  const B=pno?Math.min(0.0015,Math.max(0.0001,0.00035*2**((m-60)/14))):0.00008,nb=Math.sqrt(1+B);
+  const T0=pno?Math.max(0.35,Math.min(2.2,2.2-(m-40)*0.03)):Math.max(0.4,Math.min(1.4,1.4-(m-40)*0.02));
+  for(let k=1;k<=40;k++){
+    const fk=k*f*Math.sqrt(1+B*k*k)/nb;if(fk>Math.min(9000,0.45*sr))break;
+    let a=pno?Math.abs(Math.sin(Math.PI*k/7.3))/k**0.8:Math.abs(Math.sin(Math.PI*k*0.21))/k;
+    a/=1+(fk/(pno?3500:2500))**2;if(a<1e-4)continue;
+    const t1=T0/(1+(pno?0.25:0.45)*(k-1)),t2=t1*(pno?4:2.5),w=pno?0.65:0.8;
+    const d1=Math.exp(-1/(t1*sr)),d2=Math.exp(-1/(t2*sr)),om=2*Math.PI*fk/sr,c2=2*Math.cos(om);
+    let p0=Math.sin(k-om),p1=Math.sin(k),e1=a*w,e2=a*(1-w);
+    for(let i=0;i<n;i++){x[i]+=p1*(e1+e2);const q=c2*p1-p0;p0=p1;p1=q;e1*=d1;e2*=d2}
+  }
+  /* Anschlaggeräusch (Hammer bzw. Plektrum/Finger) */
+  let lp=0;const nd=Math.exp(-1/((pno?0.006:0.003)*sr)),na=pno?0.06:0.04,al=pno?0.25:0.4;let ne=na;
+  for(let i=0;i<Math.min(n,sr*0.05);i++){lp+=al*((Math.random()*2-1)-lp);x[i]+=lp*ne;ne*=nd}
+  const att=Math.floor(sr*(pno?0.003:0.0015)),rel=Math.floor(sr*0.06);let pk=0;
+  for(let i=0;i<n;i++){if(i<att)x[i]*=i/att;if(i>n-rel)x[i]*=(n-i)/rel;pk=Math.max(pk,Math.abs(x[i]))}
+  if(pk>0)for(let i=0;i<n;i++)x[i]*=0.9/pk;
+  if(cache.size>40)cache.clear();
+  cache.set(key,b);return b;
+}
+function killVoice(){
+  if(!voice)return;const v=voice,t=pctx.currentTime;voice=null;
+  v.g.gain.cancelScheduledValues(t);v.g.gain.setTargetAtTime(0,t,v.kind==='bow'?0.08:0.04);
+  setTimeout(()=>v.nodes.forEach(o=>{try{o.stop()}catch(e){}}),700);
+}
+function strike(f,kind){
+  killVoice();
+  const src=pctx.createBufferSource();src.buffer=strikeBuf(f,kind);
+  const g=pctx.createGain();g.gain.value=0.9;src.connect(g);g.connect(out);src.start();
+  voice={kind,g,nodes:[src]};
+}
+/* Gestrichene Saite: Sägezahn wie der Bogen-Saite-Kontakt, dazu Resonanzen des
+   Korpus (Hohlraum, Holz, Stegberg), Bogengeräusch und leichtes Bogendruck-Zittern.
+   Kein Vibrato, damit die Tonhöhe exakt bleibt. */
+function bowOn(f){
+  const t=pctx.currentTime,sc=BODY[S.inst]||1;
+  const osc=pctx.createOscillator();osc.type='sawtooth';osc.frequency.value=f;
+  const pre=pctx.createGain();pre.gain.value=0.22;osc.connect(pre);
+  if(!noiseB){noiseB=pctx.createBuffer(1,pctx.sampleRate*2,pctx.sampleRate);const d=noiseB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+  const nz=pctx.createBufferSource();nz.buffer=noiseB;nz.loop=true;
+  const nbp=pctx.createBiquadFilter();nbp.type='bandpass';nbp.frequency.value=2800*sc;nbp.Q.value=0.7;
+  const ng=pctx.createGain();ng.gain.value=0.035;nz.connect(nbp);nbp.connect(ng);ng.connect(pre);
+  let node=pre;
+  const hp=pctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=150*sc;hp.Q.value=0.5;node.connect(hp);node=hp;
+  for(const[fr,gain,q]of[[280,8,3],[460,5,3],[1050,-4,1.5],[2600,7,1.2],[4300,-6,1]]){
+    const pk=pctx.createBiquadFilter();pk.type='peaking';pk.frequency.value=fr*sc;pk.gain.value=gain;pk.Q.value=q;node.connect(pk);node=pk;
+  }
+  const lp=pctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=6500*Math.sqrt(sc);node.connect(lp);
+  const g=pctx.createGain();g.gain.value=0;lp.connect(g);g.connect(out);
+  const lfo=pctx.createOscillator();lfo.frequency.value=5.3;const lg=pctx.createGain();lg.gain.value=0.03;lfo.connect(lg);lg.connect(g.gain);
+  g.gain.setTargetAtTime(0.9,t,0.07);
+  osc.start();nz.start();lfo.start();
+  return{kind:'bow',inst:S.inst,osc,g,nodes:[osc,nz,lfo]};
+}
+function sound(){
+  const m=tgtNote(),f=fT(m),k=KIND[S.inst];
+  clearInterval(rTimer);rTimer=null;
+  if(k==='bow'){
+    if(voice&&voice.kind==='bow'&&voice.inst===S.inst)voice.osc.frequency.setTargetAtTime(f,pctx.currentTime,0.015);
+    else{killVoice();voice=bowOn(f)}
+  }else{
+    strike(f,k);
+    rTimer=setInterval(()=>{if(playing&&KIND[S.inst]!=='bow')strike(fT(tgtNote()),KIND[S.inst])},k==='piano'?3200:2600);
+  }
+}
 function showTone(){
   if(!playing)return;
   const m=tgtNote(),f=fT(m);
-  osc.frequency.setTargetAtTime(f,pctx.currentTime,0.01);
   $('note').textContent=name(m);$('hz').textContent=fmt(f,1)+' Hz';
   $('sub').textContent=(INST[S.inst].keys?`Taste ${m-20} · `:'')+'Referenzton · '+fmt(f,1)+' Hz';
   $('dirT').textContent='Referenzton läuft';$('dirC').textContent='';
   $('read').dataset.k='';$('read').classList.remove('stale');$('mark').style.left='50%';
-  hl(m);
+  hl(m);sound();
 }
 function playOn(){
   if(timer){resume=true;stop()}
-  pctx=pctx||new (window.AudioContext||window.webkitAudioContext)();
-  pctx.resume();
-  osc=pctx.createOscillator();
-  /* Grundton plus leise Obertöne: auch auf Handylautsprechern gut hörbar */
-  osc.setPeriodicWave(pctx.createPeriodicWave(new Float32Array([0,1,.45,.25,.12,.06]),new Float32Array(6)));
-  pg=pctx.createGain();pg.gain.value=0;
-  osc.connect(pg);pg.connect(pctx.destination);
-  osc.frequency.value=fT(tgtNote());osc.start();
-  pg.gain.setTargetAtTime(0.3,pctx.currentTime,0.03);
-  playing=true;$('play').classList.add('on');$('play').textContent='■ Ton stoppen';
+  setSession('playback');
+  audio();
+  const r=pctx.resume();
+  playing=true;$('play').classList.add('on');$('play').textContent='■ Ton stoppen';$('err').textContent='';
   showTone();
+  Promise.resolve(r).catch(()=>{}).then(()=>setTimeout(()=>{
+    if(playing&&pctx.state!=='running')$('err').textContent='Der Browser hat den Ton blockiert – bitte „Ton stoppen“ und noch einmal „Ton spielen“ tippen.';
+  },400));
 }
 function playOff(){
   if(!playing)return;
-  const o=osc;pg.gain.setTargetAtTime(0,pctx.currentTime,0.03);
-  setTimeout(()=>{try{o.stop()}catch(e){}},250);
+  clearInterval(rTimer);rTimer=null;killVoice();
   playing=false;$('play').classList.remove('on');$('play').textContent='♪ Ton spielen';
   $('dirT').textContent='Bereit';
   if(resume){resume=false;start()}
@@ -323,6 +409,7 @@ async function start(){
     return;
   }
   try{
+    setSession('play-and-record');
     stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
     ctx=new (window.AudioContext||window.webkitAudioContext)();
     await ctx.resume();
