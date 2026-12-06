@@ -117,6 +117,7 @@ select:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid 
 .set label{display:flex;align-items:center;gap:8px;min-height:44px}
 #a4{width:84px;min-height:40px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px;text-align:right}
 #pure{width:22px;height:22px;accent-color:var(--felt)}
+.mini{min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px}
 details{margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 14px}
 summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}
 details ul{margin:0 0 12px;padding-left:20px}details li{margin:6px 0}
@@ -125,10 +126,12 @@ details ul{margin:0 0 12px;padding-left:20px}details li{margin:6px 0}
 <div class="set">
   <label>Kammerton A4 <input id="a4" type="number" inputmode="decimal" min="415" max="466" step="1" value="440"> Hz</label>
   <label id="pureL"><input type="checkbox" id="pure" checked> reine Quinten</label>
+  <label>Klang <select id="snd" class="mini"><option value="rec">Aufnahme</option><option value="syn">Synthese (offline)</option></select></label>
 </div>
 <details id="tips"><summary>So gehst du vor</summary><ul id="tipsL"></ul></details>
 <p class="foot">Die Messung läuft nur auf diesem Gerät, es wird nichts aufgezeichnet oder gesendet. Mikrofonzugriff braucht eine https-Adresse. Kein Ton zu hören? Lautstärke prüfen – am PC auch, ob Windows andere Töne während Mikrofonnutzung absenkt.</p>
-<p class="foot" id="ver">Version V03</p>
+<p class="foot">Aufnahmen: Salamander Grand Piano von Alexander Holm (CC BY 3.0) sowie Samples aus „tonejs-instruments“ von N. Brosowsky (Quellen u. a. VSCO 2 und Freesound). Werden beim ersten Abspielen aus dem Internet geladen; ohne Verbindung klingt die Synthese.</p>
+<p class="foot" id="ver">Version V04</p>
 
 </div>
 <script>
@@ -164,7 +167,7 @@ const TIPS={
   chrom:['Zeigt jeden Ton mit seiner Abweichung an – für alle Instrumente ohne eigenen Modus.',
     'Ein Ton nach dem anderen spielen und ausklingen lassen.']
 };
-const S={inst:'klavier',a4:440,pure:true};
+const S={inst:'klavier',a4:440,pure:true,snd:'rec'};
 try{Object.assign(S,JSON.parse(localStorage.getItem('stimmgeraet')||'{}'))}catch(e){}
 if(!INST[S.inst])S.inst='klavier';
 if(!(S.a4>=415&&S.a4<=466))S.a4=440;
@@ -298,22 +301,155 @@ function bowOn(f){
   osc.start();nz.start();lfo.start();
   return{kind:'bow',inst:S.inst,osc,g,nodes:[osc,nz,lfo]};
 }
+/* ---------- Aufnahmen (Samples) ----------
+   Klavier: Salamander Grand Piano (Yamaha C5), in kleinen Terzen aufgenommen.
+   Streicher/Gitarre: tonejs-instruments. Jede Aufnahme wird beim Laden vermessen:
+   angeschlagene Töne werden über die Abspielgeschwindigkeit auf exakte Tonhöhe gebracht,
+   gestrichene Töne werden zusätzlich vom Vibrato befreit und als nahtlose Schleife gespielt. */
+const TJI='https://nbrosowsky.github.io/tonejs-instruments/samples/',TJC='https://cdn.jsdelivr.net/gh/nbrosowsky/tonejs-instruments@master/samples/';
+const SRC={
+  piano:{u:['https://tonejs.github.io/audio/salamander/','https://cdn.jsdelivr.net/gh/Tonejs/audio@master/salamander/'],n:Array.from({length:30},(_,i)=>21+3*i)},
+  violin:{u:[TJI+'violin/',TJC+'violin/'],n:'G3 A3 C4 E4 G4 A4 C5 E5 G5 A5 C6 E6 G6 A6 C7'},
+  cello:{u:[TJI+'cello/',TJC+'cello/'],n:'C2 Cs3 D2 Ds2 E2 F2 Gs2 G2 A2 As2 B2 C3 D3 Ds3 E3 F3 Fs3 G3 Gs3 A3 As3 B3 C4 Cs4 D4 Ds4 E4 F4 Fs4 G4 Gs4 A4 B4 C5'},
+  guitar:{u:[TJI+'guitar-acoustic/',TJC+'guitar-acoustic/'],n:'D2 Ds2 E2 F2 Fs2 G2 Gs2 A2 As2 B2 C3 Cs3 D3 Ds3 E3 F3 Fs3 G3 Gs3 A3 As3 B3 C4 Cs4 D4 Ds4 E4 F4 Fs4 G4 Gs4 A4 As4 B4 C5 Cs5 D5'}
+};
+const SET={klavier:'piano',chrom:'piano',geige:'violin',bratsche:'cello',cello:'cello',gitarre:'guitar'};
+const FN=['C','Cs','D','Ds','E','F','Fs','G','Gs','A','As','B'];
+const fname=m=>FN[pc(m)]+(Math.floor(m/12)-1);
+const nmidi=t=>{const r=t.match(/^([A-G]s?)(\d)$/);return 12*(+r[2]+1)+FN.indexOf(r[1])};
+for(const k in SRC)if(typeof SRC[k].n==='string')SRC[k].n=SRC[k].n.split(' ').map(nmidi);
+const SBUF=new Map();
+const nominal=m=>440*2**((m-69)/12);
+/* Periodendauer in der Nähe einer erwarteten Periode T0 (±8 %), genau über 1. und 2. Periode */
+function localPeriod(x,o,T0){
+  const W=Math.max(1024,Math.ceil(2*T0)),lo=Math.floor(T0*0.92),hi=Math.ceil(T0*1.08);
+  if(o+W+2*hi+4>=x.length)return 0;
+  const dd=L=>{let s=0;for(let i=o;i<o+W;i++){const v=x[i]-x[i+L];s+=v*v}return s};
+  const par=(a,b,c)=>{const d=a-2*b+c;return d>0?(a-c)/(2*d):0};
+  let bL=lo,bv=Infinity;const v={};
+  for(let L=lo-1;L<=hi+1;L++)v[L]=dd(L);
+  for(let L=lo;L<=hi;L++)if(v[L]<bv){bv=v[L];bL=L}
+  let T=bL+par(v[bL-1],v[bL],v[bL+1]);
+  const L0=Math.round(2*T),w={};let b2=L0,bv2=Infinity;
+  for(let L=L0-3;L<=L0+3;L++){w[L]=dd(L);if(w[L]<bv2){bv2=w[L];b2=L}}
+  if(b2>L0-3&&b2<L0+3)T=(b2+par(w[b2-1],w[b2],w[b2+1]))/2;
+  return T;
+}
+const tick0=()=>new Promise(r=>setTimeout(r,0));
+async function prep(set,m,ab){
+  const b=await pctx.decodeAudioData(ab),sr=b.sampleRate,n=b.length;
+  const x=new Float32Array(n);
+  for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<n;i++)x[i]+=d[i]/b.numberOfChannels}
+  let pk=0;for(let i=0;i<n;i++)pk=Math.max(pk,Math.abs(x[i]));if(pk>0)for(let i=0;i<n;i++)x[i]*=0.9/pk;
+  const f0=nominal(m),T0=sr/f0;
+  if(set==='piano'||set==='guitar'){
+    /* angeschlagen: Median der Tonhöhe im kräftigen Teil des Tons */
+    /* gleiches Verfahren wie die Stimmgerät-Messung, damit Referenz und Anzeige übereinstimmen */
+    const ts=[];for(let t=0.1;t<1.6;t+=0.1){const o=Math.floor(t*sr);if(o+8192>n)break;const r=detect(x.subarray(o,o+8192),sr,Math.max(25,f0*0.6));
+      if(r.f&&Math.abs(1200*Math.log2(r.f/f0))<80)ts.push(sr/r.f);await tick0()}
+    ts.sort((a,b)=>a-b);const T=ts.length?ts[ts.length>>1]:T0;
+    const out=pctx.createBuffer(1,n,sr);out.copyToChannel(x,0);
+    return{buf:out,f:sr/T,dev:1200*Math.log2(T0/T)};
+  }
+  /* gestrichen: Tonhöhenverlauf messen, Vibrato herausrechnen (2 Durchgänge), Schleife bilden */
+  const Wc=Math.max(1024,Math.ceil(2*T0)),hop=Math.floor(0.01*sr);
+  const contour=async(z,a0,a1)=>{
+    const pts=[];
+    for(let o=a0;o<a1;o+=hop){const T=localPeriod(z,o,T0);if(T)pts.push([o+(Wc+T)/2,T]);if(pts.length%80===0)await tick0()}
+    /* Ausreißer entfernen: Median aus 3 (kurz genug, um dem Vibrato zu folgen) */
+    return pts.map((p,i)=>{const w=pts.slice(Math.max(0,i-1),i+2).map(q=>q[1]).sort((a,b)=>a-b);return[p[0],w[w.length>>1]]});
+  };
+  const warp=(z,sm)=>{
+    let j=0;const Tat=p=>{while(j<sm.length-2&&sm[j+1][0]<p)j++;const[pa,ta]=sm[j],[pb,tb]=sm[j+1];const u=Math.max(0,Math.min(1,(p-pa)/(pb-pa)));return ta+(tb-ta)*u};
+    const cub=p=>{const i=Math.floor(p),t=p-i,y0=z[i-1],y1=z[i],y2=z[i+1],y3=z[i+2];return y1+0.5*t*(y2-y0+t*(2*y0-5*y1+4*y2-y3+t*(3*(y1-y2)+y3-y0)))};
+    const y=[];let p=sm[0][0];const pe=sm[sm.length-1][0];
+    while(p<pe){y.push(cub(p));p+=Tat(p)/T0}
+    return Float32Array.from(y);
+  };
+  let sm=await contour(x,Math.floor(0.35*sr),Math.min(n-Math.ceil(2.2*T0)-Wc,Math.floor(5*sr)));
+  if(sm.length<20)throw new Error('kein Ton');
+  let y=warp(x,sm);
+  sm=await contour(y,2,y.length-Math.ceil(2.2*T0)-Wc-2);
+  if(sm.length>=20)y=warp(y,sm);
+  /* Schleife: Länge nahe einem Vielfachen der Periode, Endpunkt mit bester Übereinstimmung, 120 ms Überblendung */
+  const X=Math.floor(0.12*sr),ls=X,k=Math.floor((y.length-ls-T0-2)/T0);
+  if(k<20)throw new Error('zu kurz');
+  const Lk=Math.round(k*T0),C=Math.min(2048,X);let le=ls+Lk,best=-Infinity;
+  for(let L=Lk-Math.floor(T0/2);L<=Lk+Math.floor(T0/2);L++){
+    const e=ls+L;if(e>=y.length)break;let c=0;for(let i=1;i<=C;i++)c+=y[e-i]*y[ls-i];if(c>best){best=c;le=e}
+  }
+  for(let i=0;i<X;i++){const g=i/X;y[le-X+i]=y[le-X+i]*(1-g)+y[ls-X+i]*g}
+  /* Endkalibrierung mit dem Messverfahren des Stimmgeräts */
+  const fs=[];for(let o=ls;o+8192<le;o+=Math.floor(0.25*sr)){const r=detect(y.subarray(o,o+8192),sr,Math.max(25,f0*0.6));if(r.f&&Math.abs(1200*Math.log2(r.f/f0))<50)fs.push(r.f)}
+  fs.sort((a,b)=>a-b);const fe=fs.length?fs[fs.length>>1]:f0;
+  const out=pctx.createBuffer(1,le+1,sr);out.copyToChannel(y.slice(0,le+1),0);
+  /* Die Wellenform hat nach dem Glätten exakt die Periode T0 → Referenz = Sollfrequenz.
+     (fe dient nur als Plausibilitätsprüfung; Hall in der Aufnahme stört die Grundtonmessung leicht.) */
+  if(Math.abs(1200*Math.log2(fe/f0))>15)throw new Error('unplausibel');
+  return{buf:out,f:f0,loop:1,ls:ls/sr,le:le/sr,dev:0};
+}
+async function loadSample(set,m){
+  for(const base of SRC[set].u){
+    try{const r=await fetch(base+fname(m)+'.mp3');if(!r.ok)continue;return await prep(set,m,await r.arrayBuffer())}catch(e){}
+  }
+  throw new Error('nicht erreichbar');
+}
+/* liefert die fertige Aufnahme für Ton m oder null (lädt dann im Hintergrund) */
+function getSample(inst,m){
+  if(S.snd==='syn')return null;
+  const set=SET[inst],L=SRC[set].n,sm=L.reduce((b,c)=>Math.abs(c-m)<Math.abs(b-m)?c:b);
+  if(Math.abs(sm-m)>4)return null;
+  const key=set+sm,e=SBUF.get(key);
+  if(e&&e.buf)return e;
+  if(!e){
+    SBUF.set(key,{state:'load'});
+    loadSample(set,sm).then(o=>{SBUF.set(key,o);if(playing&&SET[S.inst]===set)showTone()})
+      .catch(()=>{SBUF.set(key,{state:'fail'});if(playing)showTone()});
+  }
+  return null;
+}
+function sampleState(inst,m){
+  if(S.snd==='syn')return'Synthese';
+  const set=SET[inst],L=SRC[set].n,sm=L.reduce((b,c)=>Math.abs(c-m)<Math.abs(b-m)?c:b);
+  if(Math.abs(sm-m)>4)return'Synthese';
+  const e=SBUF.get(set+sm);
+  return e&&e.buf?'Aufnahme':e&&e.state==='fail'?'Synthese (Aufnahme nicht erreichbar)':'lädt Aufnahme …';
+}
+function smpVoice(sm,f,kind){
+  killVoice();
+  const src=pctx.createBufferSource();src.buffer=sm.buf;src.playbackRate.value=f/sm.f;
+  if(sm.loop){src.loop=true;src.loopStart=sm.ls;src.loopEnd=sm.le}
+  const g=pctx.createGain();src.connect(g);g.connect(out);
+  const t=pctx.currentTime;
+  if(kind==='bow'){g.gain.value=0;g.gain.setTargetAtTime(0.8,t,0.06)}else g.gain.value=1;
+  src.start();
+  voice={kind,smp:sm,src,g,inst:S.inst,nodes:[src]};
+}
+function hit(){
+  const m=tgtNote(),f=fT(m),k=KIND[S.inst],sm=getSample(S.inst,m);
+  sm?smpVoice(sm,f,k):strike(f,k);
+}
+
 function sound(){
   const m=tgtNote(),f=fT(m),k=KIND[S.inst];
   clearInterval(rTimer);rTimer=null;
   if(k==='bow'){
-    if(voice&&voice.kind==='bow'&&voice.inst===S.inst)voice.osc.frequency.setTargetAtTime(f,pctx.currentTime,0.015);
+    const sm=getSample(S.inst,m);
+    if(sm){
+      if(voice&&voice.smp===sm&&voice.inst===S.inst)voice.src.playbackRate.setTargetAtTime(f/sm.f,pctx.currentTime,0.015);
+      else smpVoice(sm,f,'bow');
+    }else if(voice&&voice.kind==='bow'&&!voice.smp&&voice.inst===S.inst)voice.osc.frequency.setTargetAtTime(f,pctx.currentTime,0.015);
     else{killVoice();voice=bowOn(f)}
   }else{
-    strike(f,k);
-    rTimer=setInterval(()=>{if(playing&&KIND[S.inst]!=='bow')strike(fT(tgtNote()),KIND[S.inst])},k==='piano'?3200:2600);
+    hit();
+    rTimer=setInterval(()=>{if(playing&&KIND[S.inst]!=='bow')hit()},k==='piano'?3200:2600);
   }
 }
 function showTone(){
   if(!playing)return;
   const m=tgtNote(),f=fT(m);
   $('note').textContent=name(m);$('hz').textContent=fmt(f,1)+' Hz';
-  $('sub').textContent=(INST[S.inst].keys?`Taste ${m-20} · `:'')+'Referenzton · '+fmt(f,1)+' Hz';
+  $('sub').textContent=(INST[S.inst].keys?`Taste ${m-20} · `:'')+fmt(f,1)+' Hz · '+sampleState(S.inst,m);
   $('dirT').textContent='Referenzton läuft';$('dirC').textContent='';
   $('read').dataset.k='';$('read').classList.remove('stale');$('mark').style.left='50%';
   hl(m);sound();
@@ -324,6 +460,7 @@ function playOn(){
   audio();
   const r=pctx.resume();
   playing=true;$('play').classList.add('on');$('play').textContent='■ Ton stoppen';$('err').textContent='';
+  (INST[S.inst].s||[]).forEach(m=>getSample(S.inst,m));
   showTone();
   Promise.resolve(r).catch(()=>{}).then(()=>setTimeout(()=>{
     if(playing&&pctx.state!=='running')$('err').textContent='Der Browser hat den Ton blockiert – bitte „Ton stoppen“ und noch einmal „Ton spielen“ tippen.';
@@ -442,6 +579,8 @@ $('inst').addEventListener('change',e=>{S.inst=e.target.value;lock=null;hist=[];
 $('a4').value=S.a4;
 $('a4').addEventListener('change',e=>{const v=parseFloat(String(e.target.value).replace(',','.'));if(v>=415&&v<=466){S.a4=v;save();renderPick();showTone()}else e.target.value=S.a4});
 $('pure').checked=S.pure;
+$('snd').value=S.snd==='syn'?'syn':'rec';
+$('snd').addEventListener('change',e=>{S.snd=e.target.value;save();showTone()});
 $('pure').addEventListener('change',e=>{S.pure=e.target.checked;save();renderPick();showTone()});
 $('pick').addEventListener('click',e=>{
   const el=e.target.closest('[data-n]');if(!el)return;
