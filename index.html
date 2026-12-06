@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#7d1d26">
+<title>Stimmgerät</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ruhig, präzise, Werkstatt
+   IDEA: ein Stimmgerät aus dem Klavierbauer-Koffer – Elfenbein, Filzrot, schwarze Tasten
+   PICTURE: großer Notenname mit Zeigerskala, darunter Tastatur bzw. Saiten
+   COLOUR/TYPE: Elfenbein, Tinte, Filzrot, Grün nur für „passt“; Fraunces + Inter
+   LAYOUT: eine Spalte, max. 560 px, fürs Handy am Instrument */
+:root{--bg:#f6f1e6;--card:#fffdf8;--ink:#1a1712;--mut:#6d665a;--line:#dcd3c2;--felt:#9b1f2b;--ok:#17784a;--near:#b5651d}
+@media (prefers-color-scheme:dark){:root{--bg:#131110;--card:#1d1a17;--ink:#efe8da;--mut:#a39a8a;--line:#3a342c;--felt:#e2525e;--ok:#4cc98a;--near:#e7a15a}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;-webkit-tap-highlight-color:transparent;overflow-x:clip}
+.wrap{max-width:560px;margin:0 auto;padding:18px 16px 40px}
+button,select,input{font:inherit;color:inherit}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+h1{font:600 30px/1.05 Fraunces,Georgia,serif;margin:0}
+.sel{position:relative}
+.sel select{appearance:none;-webkit-appearance:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 40px 10px 14px;min-height:44px;font-size:16px;font-weight:600;cursor:pointer}
+.sel::after{content:"";position:absolute;right:16px;top:50%;width:8px;height:8px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:translateY(-70%) rotate(45deg);pointer-events:none}
+select:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--felt);outline-offset:2px}
+</style>
+<header>
+  <h1>Stimmgerät</h1>
+  <label class="sel"><span class="vh" style="position:absolute;left:-9999px">Instrument</span>
+    <select id="inst" aria-label="Instrument">
+      <option value="klavier">Klavier</option>
+      <option value="geige">Geige</option>
+      <option value="bratsche">Bratsche</option>
+      <option value="cello">Cello</option>
+      <option value="gitarre">Gitarre</option>
+      <option value="chrom">Chromatisch</option>
+    </select>
+  </label>
+</header>
+
+<style>
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px 18px 16px;box-shadow:0 1px 0 rgba(0,0,0,.03),0 10px 30px -18px rgba(60,30,20,.35)}
+.top{display:flex;justify-content:space-between;gap:10px;color:var(--mut);font-size:14px}
+#note{font:600 clamp(64px,22vw,104px)/1 Fraunces,Georgia,serif;text-align:center;margin:10px 0 2px;letter-spacing:-.01em;transition:color .2s}
+#sub{text-align:center;color:var(--mut);font-size:14px;min-height:21px}
+.gauge{position:relative;height:46px;margin:18px 4px 4px;border-radius:10px;background:
+  linear-gradient(var(--line),var(--line)) 50% 0/2px 100% no-repeat,
+  repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 10%) 0 100%/100% 12px no-repeat;
+  border-bottom:1px solid var(--line)}
+.zone{position:absolute;left:48%;width:4%;top:0;bottom:0;background:color-mix(in srgb,var(--ok) 22%,transparent);border-radius:4px}
+#mark{position:absolute;top:-4px;bottom:-4px;width:6px;margin-left:-3px;left:50%;border-radius:3px;background:var(--mut);transition:left .12s linear,background .2s;opacity:.35}
+.scale{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin:2px 0 0;font-variant-numeric:tabular-nums}
+#dir{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+#dir b{font-size:20px;font-weight:600}
+#dir span{color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+.lvl{height:4px;border-radius:2px;background:var(--line);margin-top:12px;overflow:hidden}
+.lvl i{display:block;height:100%;width:0;background:var(--mut);transition:width .1s}
+#read[data-k=ok] #mark{background:var(--ok);opacity:1}#read[data-k=ok] #note,#read[data-k=ok] #dir b{color:var(--ok)}
+#read[data-k=near] #mark{background:var(--near);opacity:1}#read[data-k=near] #dir b{color:var(--near)}
+#read[data-k=far] #mark{background:var(--felt);opacity:1}#read[data-k=far] #dir b{color:var(--felt)}
+#read.stale #note,#read.stale #mark,#read.stale #dir{opacity:.4}
+</style>
+<section class="card" id="read" data-k="">
+  <div class="top"><span id="tgt">Ziel: automatisch</span><span id="hz">– Hz</span></div>
+  <div id="note">–</div>
+  <div id="sub">Mikrofon starten, dann Ton anschlagen</div>
+  <div class="gauge"><div class="zone"></div><div id="mark"></div></div>
+  <div class="scale"><span>−50</span><span>0</span><span>+50 Cent</span></div>
+  <div id="dir"><b id="dirT">Bereit</b><span id="dirC"></span></div>
+  <div class="lvl"><i id="lvl"></i></div>
+</section>
+
+<style>
+.go{display:block;width:100%;min-height:54px;margin:14px 0 6px;border:0;border-radius:14px;background:var(--felt);color:#fff;font-weight:600;font-size:17px;cursor:pointer}
+.go.on{background:var(--ink);color:var(--bg)}
+#err{color:var(--felt);font-size:14px;min-height:0}
+#err:not(:empty){margin:6px 0 10px}
+</style>
+<button id="go" class="go">Mikrofon starten</button>
+<div id="err" role="alert"></div>
+
+<style>
+#pick{margin:16px 0}
+.ph{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px;color:var(--mut);margin-bottom:8px}
+.kb{display:flex;overflow-x:auto;padding-bottom:10px;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.wk{position:relative;flex:0 0 28px;height:118px;background:#fffdf6;border:1px solid #2b2620;border-left-width:0;border-radius:0 0 5px 5px;cursor:pointer}
+.wk:first-child{border-left-width:1px}
+.wk span{position:absolute;bottom:5px;left:0;right:0;text-align:center;font-size:10px;color:#6d665a;pointer-events:none}
+.bk{position:absolute;right:-9px;top:-1px;width:18px;height:72px;background:#1b1916;border-radius:0 0 4px 4px;z-index:2;cursor:pointer}
+.wk.on{background:#f3c9cc}.bk.on{background:#b3303b}
+.wk.tg{box-shadow:inset 0 -6px 0 #17784a}.bk.tg{box-shadow:inset 0 -6px 0 #4cc98a}
+.strs{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:8px}
+.st{min-height:76px;border:1px solid var(--line);border-radius:14px;background:var(--card);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.st b{font:600 26px/1 Fraunces,Georgia,serif}
+.st small{color:var(--mut);font-size:13px;font-variant-numeric:tabular-nums}
+.st.on{border-color:var(--felt);background:color-mix(in srgb,var(--felt) 10%,var(--card))}
+.st.tg{border:2px solid var(--ok)}
+.hint{font-size:13px;color:var(--mut);margin:6px 0 0}
+</style>
+<section id="pick"></section>
+
+<style>
+.set{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.set label{display:flex;align-items:center;gap:8px;min-height:44px}
+#a4{width:84px;min-height:40px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px;text-align:right}
+#pure{width:22px;height:22px;accent-color:var(--felt)}
+details{margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 14px}
+summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}
+details ul{margin:0 0 12px;padding-left:20px}details li{margin:6px 0}
+.foot{font-size:13px;color:var(--mut);margin-top:14px}
+</style>
+<div class="set">
+  <label>Kammerton A4 <input id="a4" type="number" inputmode="decimal" min="415" max="466" step="1" value="440"> Hz</label>
+  <label id="pureL"><input type="checkbox" id="pure" checked> reine Quinten</label>
+</div>
+<details id="tips"><summary>So gehst du vor</summary><ul id="tipsL"></ul></details>
+<p class="foot">Die Messung läuft nur auf diesem Gerät, es wird nichts aufgezeichnet oder gesendet. Mikrofonzugriff braucht eine https-Adresse.</p>
+
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const NM=['C','Cis','D','Dis','E','F','Fis','G','Gis','A','B','H'];
+const BLK=[1,3,6,8,10];
+const INST={
+  klavier:{min:25,keys:1},
+  geige:{min:150,ref:69,q:1,s:[55,62,69,76]},
+  bratsche:{min:100,ref:69,q:1,s:[48,55,62,69]},
+  cello:{min:50,ref:57,q:1,s:[36,43,50,57]},
+  gitarre:{min:60,s:[40,45,50,55,59,64]},
+  chrom:{min:30}
+};
+const STR=['Mit dem A anfangen, danach die anderen Saiten.',
+  '„Reine Quinten“ ist die übliche Streicherstimmung: benachbarte Saiten klingen dann schwebungsfrei. Aus = gleichstufig wie beim Klavier.',
+  'Kleine Korrekturen mit dem Feinstimmer (im Uhrzeigersinn = höher), größere am Wirbel. Den Wirbel beim Drehen leicht in den Wirbelkasten drücken, damit er hält.',
+  'Saite zupfen oder lang und ruhig streichen, Handy in die Nähe halten.',
+  'Saite antippen, um sie festzulegen – dann wird nur noch gegen diese Saite gemessen.'];
+const TIPS={
+  klavier:['In der Mittellage hat jeder Ton drei Saiten: zwei mit Gummikeil abdämpfen, eine mit dem Gerät stimmen, die übrigen nach Gehör schwebungsfrei dazustimmen.',
+    'Stimmhammer im Uhrzeigersinn = höher. Nur winzige Bewegungen, am besten von unten an den Ton heranziehen – so sitzt der Wirbel stabiler.',
+    'Taste kräftig anschlagen und halten. Im Bass wird manchmal die Oktave falsch erkannt: dann die Taste unten antippen, um sie als Ziel festzulegen.',
+    'Gemessen wird gleichstufig ohne Spreizung. In tiefen und hohen Lagen Oktaven nach Gehör nachkorrigieren (Bass minimal tiefer, Diskant minimal höher).'],
+  geige:STR,bratsche:STR,cello:STR,
+  gitarre:['Standardstimmung E – A – D – G – H – E (tief nach hoch).',
+    'Mechanik so drehen, dass die Saite straffer wird = höher. Von unten an den Ton heranstimmen, dann hält die Stimmung besser.',
+    'Saite antippen, um sie festzulegen – dann wird nur noch gegen diese Saite gemessen.'],
+  chrom:['Zeigt jeden Ton mit seiner Abweichung an – für alle Instrumente ohne eigenen Modus.',
+    'Ein Ton nach dem anderen spielen und ausklingen lassen.']
+};
+const S={inst:'klavier',a4:440,pure:true};
+try{Object.assign(S,JSON.parse(localStorage.getItem('stimmgeraet')||'{}'))}catch(e){}
+if(!INST[S.inst])S.inst='klavier';
+if(!(S.a4>=415&&S.a4<=466))S.a4=440;
+const save=()=>{try{localStorage.setItem('stimmgeraet',JSON.stringify(S))}catch(e){}};
+const pc=m=>((m%12)+12)%12;
+const name=m=>NM[pc(m)]+(Math.floor(m/12)-1);
+const fmt=(v,d)=>v.toFixed(d).replace('.',',');
+const eq=m=>S.a4*2**((m-69)/12);
+function fT(m){const I=INST[S.inst];return I.q&&S.pure?eq(I.ref)*1.5**((m-I.ref)/7):eq(m)}
+
+/* Tonhöhenerkennung: YIN mit Verfeinerung über mehrere Perioden */
+function detect(x,sr,minF){
+  const N=x.length,W=N>>1;
+  let mean=0,e=0;for(let i=0;i<N;i++)mean+=x[i];mean/=N;
+  const y=new Float32Array(N);for(let i=0;i<N;i++){const v=x[i]-mean;y[i]=v;e+=v*v}
+  const rms=Math.sqrt(e/N);
+  if(rms<0.003)return{rms};
+  const dl=L=>{let s=0;for(let i=0;i<W;i++){const v=y[i]-y[i+L];s+=v*v}return s};
+  const tMin=Math.max(2,Math.floor(sr/4500)),tMax=Math.min(W-3,Math.ceil(sr/minF));
+  const d=new Float32Array(tMax+2),c=new Float32Array(tMax+2);
+  let run=0;c[0]=1;
+  for(let t=1;t<=tMax+1;t++){d[t]=dl(t);run+=d[t];c[t]=run>0?d[t]*t/run:1}
+  let tau=-1;
+  for(let t=tMin;t<=tMax;t++)if(c[t]<0.15){while(t<tMax&&c[t+1]<c[t])t++;tau=t;break}
+  if(tau<0){let b=1;for(let t=tMin;t<=tMax;t++)if(c[t]<b){b=c[t];tau=t}if(b>0.4||tau<0)return{rms}}
+  const par=(a,b,cc)=>{const den=a-2*b+cc;return den>0?(a-cc)/(2*den):0};
+  let T=tau+par(d[tau-1],d[tau],d[tau+1]);
+  /* Obertöne (beim Klavier gespreizt) dämpfen: 2× Tiefpass knapp über dem Grundton */
+  const fc=Math.min(0.45*sr,1.3*sr/T),w=Math.tan(Math.PI*fc/sr),q=Math.SQRT1_2,nn=1/(1+w/q+w*w);
+  const b0=w*w*nn,b1=2*b0,a1=2*(w*w-1)*nn,a2=(1-w/q+w*w)*nn;
+  for(let p=0;p<2;p++){let x1=0,x2=0,y1=0,y2=0;for(let i=0;i<N;i++){const xi=y[i],o=b0*xi+b1*x1+b0*x2-a1*y1-a2*y2;x2=x1;x1=xi;y2=y1;y1=o;y[i]=o}}
+  const s0=Math.max(0,Math.min(Math.round(2.5*sr/fc),N-W-Math.ceil(2*T)-6));
+  const dr=L=>{let s=0;for(let i=s0;i<s0+W;i++){const v=y[i]-y[i+L];s+=v*v}return s};
+  const maxL=N-W-3-s0;
+  for(let k=2;k*T<maxL;k*=2){
+    const L0=Math.round(k*T);let bL=L0,bv=Infinity;const vs={};
+    for(let L=L0-2;L<=L0+2;L++){const v=dr(L);vs[L]=v;if(v<bv){bv=v;bL=L}}
+    if(bL===L0-2||bL===L0+2)break;
+    T=(bL+par(vs[bL-1],vs[bL],vs[bL+1]))/k;
+  }
+  return{rms,f:sr/T,conf:1-c[tau]};
+}
+//END-DETECT
+
+let ctx=null,an=null,stream=null,buf=null,timer=null,wake=null;
+let lock=null,hist=[],lastT=0,lastM=null;
+
+function renderPick(){
+  const I=INST[S.inst],p=$('pick');
+  if(I.keys){
+    let h='';
+    for(let m=21;m<=108;m++){
+      if(BLK.includes(pc(m)))continue;
+      const nx=m+1,b=m<108&&BLK.includes(pc(nx));
+      h+=`<div class="wk" data-n="${m}">${b?`<div class="bk" data-n="${nx}"></div>`:''}${pc(m)===0?`<span>${name(m)}</span>`:''}</div>`;
+    }
+    p.innerHTML=`<div class="ph"><span>Taste antippen = als Ziel festlegen</span><span id="lockL"></span></div><div class="kb" id="kb">${h}</div>`;
+    requestAnimationFrame(()=>scrollKey(lock??60,false));
+  }else if(I.s){
+    const n=I.s.length;
+    p.innerHTML=`<div class="ph"><span>Saite antippen = festlegen</span><span id="lockL"></span></div><div class="strs">${I.s.map((m,i)=>`<button class="st" data-n="${m}" aria-label="${n-i}. Saite ${NM[pc(m)]}"><b>${NM[pc(m)]}</b><small>${fmt(fT(m),1)} Hz</small></button>`).join('')}</div>`;
+  }else p.innerHTML='';
+  $('pureL').style.display=I.q?'':'none';
+  $('tipsL').innerHTML=TIPS[S.inst].map(t=>`<li>${t}</li>`).join('');
+  markLock();
+}
+function markLock(){
+  document.querySelectorAll('#pick .tg').forEach(e=>e.classList.remove('tg'));
+  if(lock!=null)document.querySelector(`#pick [data-n="${lock}"]`)?.classList.add('tg');
+  $('tgt').textContent=lock!=null?`Ziel: ${name(lock)} (fest)`:'Ziel: automatisch';
+  const l=$('lockL');if(l)l.textContent=lock!=null?'erneut antippen = automatisch':'';
+}
+function scrollKey(m,smooth){
+  const kb=$('kb'),el=kb&&kb.querySelector(`[data-n="${m}"]`);if(!el)return;
+  const r=el.getBoundingClientRect(),k=kb.getBoundingClientRect();
+  kb.scrollTo({left:kb.scrollLeft+r.left-k.left-k.width/2+r.width/2,behavior:smooth?'smooth':'auto'});
+}
+
+function show(f){
+  const I=INST[S.inst];let m,label='';
+  if(I.s){
+    m=lock??I.s.reduce((b,s)=>Math.abs(Math.log2(f/fT(s)))<Math.abs(Math.log2(f/fT(b)))?s:b);
+    label=`${I.s.length-I.s.indexOf(m)}. Saite · `;
+  }else if(lock!=null)m=lock;
+  else m=Math.round(69+12*Math.log2(f/S.a4));
+  let c=1200*Math.log2(f/fT(m)),oct=false;
+  while(c>600){c-=1200;oct=true}while(c<-600){c+=1200;oct=true}
+  $('note').textContent=name(m);
+  $('hz').textContent=fmt(f,1)+' Hz';
+  $('sub').textContent=(I.keys?`Taste ${m-20} · `:label)+`Soll ${fmt(fT(m),1)} Hz`+(oct?' · andere Oktave erkannt':'');
+  $('mark').style.left=(50+Math.max(-50,Math.min(50,c)))+'%';
+  const a=Math.abs(c);let t,k;
+  if(a<=2){t='Passt ✓';k='ok'}
+  else{t=(a>20?'Deutlich ':a>5?'Etwas ':'Minimal ')+(c<0?'höher stimmen ↑':'tiefer stimmen ↓');k=a>5?'far':'near'}
+  if(I.s&&lock==null&&a>150){t='Kein Saitenton erkannt';k=''}
+  $('dirT').textContent=t;
+  $('dirC').textContent=(c>0?'+':c<0?'−':'')+fmt(a,1)+' Cent';
+  $('read').dataset.k=k;
+  if(m!==lastM){
+    document.querySelectorAll('#pick .on').forEach(e=>e.classList.remove('on'));
+    document.querySelector(`#pick [data-n="${m}"]`)?.classList.add('on');
+    if(I.keys)scrollKey(m,true);
+    lastM=m;
+  }
+}
+
+function tick(){
+  an.getFloatTimeDomainData(buf);
+  const r=detect(buf,ctx.sampleRate,INST[S.inst].min),now=performance.now();
+  $('lvl').style.width=Math.min(100,r.rms*500)+'%';
+  if(!r.f){if(now-lastT>1500)$('read').classList.add('stale');return}
+  if(hist.length&&Math.abs(1200*Math.log2(r.f/hist[hist.length-1]))>40)hist=[];
+  hist.push(r.f);if(hist.length>5)hist.shift();
+  const f=[...hist].sort((a,b)=>a-b)[hist.length>>1];
+  lastT=now;$('read').classList.remove('stale');
+  show(f);
+}
+
+async function start(){
+  $('err').textContent='';
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    $('err').textContent=window.isSecureContext?'Dieser Browser erlaubt keinen Mikrofonzugriff.':'Mikrofon geht nur, wenn die Seite über https:// geöffnet ist (z. B. über GitHub Pages).';
+    return;
+  }
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    ctx=new (window.AudioContext||window.webkitAudioContext)();
+    await ctx.resume();
+    an=ctx.createAnalyser();an.fftSize=8192;
+    ctx.createMediaStreamSource(stream).connect(an);
+    buf=new Float32Array(an.fftSize);
+    timer=setInterval(tick,90);
+    $('go').textContent='Stoppen';$('go').classList.add('on');
+    $('sub').textContent='Ton anschlagen …';$('dirT').textContent='Höre zu';
+    try{wake=await navigator.wakeLock?.request('screen')}catch(e){}
+  }catch(e){
+    $('err').textContent=e&&e.name==='NotAllowedError'?'Mikrofonzugriff wurde verweigert – bitte in den Browser-Einstellungen erlauben.':'Mikrofon konnte nicht gestartet werden: '+(e&&e.message||e);
+    stop();
+  }
+}
+function stop(){
+  clearInterval(timer);timer=null;
+  stream?.getTracks().forEach(t=>t.stop());stream=null;
+  ctx?.close();ctx=null;
+  try{wake?.release()}catch(e){}wake=null;
+  $('go').textContent='Mikrofon starten';$('go').classList.remove('on');
+  $('lvl').style.width='0';$('read').classList.add('stale');
+}
+
+$('go').addEventListener('click',()=>timer?stop():start());
+$('inst').value=S.inst;
+$('inst').addEventListener('change',e=>{S.inst=e.target.value;lock=null;hist=[];lastM=null;save();renderPick();$('read').dataset.k='';$('note').textContent='–'});
+$('a4').value=S.a4;
+$('a4').addEventListener('change',e=>{const v=parseFloat(String(e.target.value).replace(',','.'));if(v>=415&&v<=466){S.a4=v;save();renderPick()}else e.target.value=S.a4});
+$('pure').checked=S.pure;
+$('pure').addEventListener('change',e=>{S.pure=e.target.checked;save();renderPick()});
+$('pick').addEventListener('click',e=>{
+  const el=e.target.closest('[data-n]');if(!el)return;
+  const n=+el.dataset.n;lock=lock===n?null:n;hist=[];markLock();
+});
+document.addEventListener('visibilitychange',async()=>{if(timer&&document.visibilityState==='visible'){try{wake=await navigator.wakeLock?.request('screen')}catch(e){}}});
+renderPick();
+}
+</script>
+</body>
+</html>
