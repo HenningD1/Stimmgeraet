@@ -3,41 +3,65 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#7d1d26">
+<meta name="theme-color" content="#f5f0e6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161311" media="(prefers-color-scheme: dark)">
 <title>Stimmgerät</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-/* VOICE: ruhig, präzise, Werkstatt
-   IDEA: ein Stimmgerät aus dem Klavierbauer-Koffer – Elfenbein, Filzrot, schwarze Tasten
-   PICTURE: großer Notenname mit Zeigerskala, darunter Tastatur bzw. Saiten
-   COLOUR/TYPE: Elfenbein, Tinte, Filzrot, Grün nur für „passt“; Fraunces + Inter
-   LAYOUT: eine Spalte, max. 560 px, fürs Handy am Instrument */
-:root{--bg:#f6f1e6;--card:#fffdf8;--ink:#1a1712;--mut:#6d665a;--line:#dcd3c2;--felt:#9b1f2b;--ok:#17784a;--near:#b5651d}
-@media (prefers-color-scheme:dark){:root{--bg:#131110;--card:#1d1a17;--ink:#efe8da;--mut:#a39a8a;--line:#3a342c;--felt:#e2525e;--ok:#4cc98a;--near:#e7a15a}}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* Gestaltung nach den UI-Designregeln (IDs in Klammern).
+   Tokens: Canvas, Ebenen, Tinte, Primärfarbe; alles andere wird daraus abgeleitet (G3).
+   Ebenen: näher = heller, in Hell UND Dunkel, Schritte 3–5 % OKLCH-Helligkeit (R36). */
+:root{
+  color-scheme:light dark;interpolate-size:allow-keywords;
+  --canvas:oklch(96.4% .012 80);--raised:oklch(99.3% .005 80);--raised2:oklch(100% 0 0);
+  --sunken:oklch(93.2% .014 80);--well:oklch(95.4% .012 80);
+  --ink:oklch(23% .012 60);--ink2:oklch(23% .012 60 / .72);
+  --edge:oklch(23% .012 60 / .1);--edge-strong:oklch(23% .012 60 / .5);
+  --primary:oklch(47% .165 24);--primary-hi:oklch(53% .165 24);--primary-lo:oklch(41% .16 24);--primary-glow:oklch(47% .165 24 / .6);--on-primary:#fff;--accent:var(--primary);
+  --ok:oklch(49% .13 155);--near:oklch(51% .13 55);--far:oklch(49% .17 25);
+  --key-w:oklch(98.8% .008 85);--key-b:oklch(21% .01 60);--key-edge:oklch(30% .01 60);--key-lbl:oklch(42% .01 60);
+  --r-card:16px;--p:16px;--r-field:12px;
+  --ease:cubic-bezier(.22,1,.36,1);--dur:220ms;
+}
+@media (prefers-color-scheme:dark){:root{
+  --canvas:oklch(17% .008 60);--raised:oklch(21.5% .009 60);--raised2:oklch(26.5% .01 60);
+  --sunken:oklch(14% .008 60);--well:oklch(18% .009 60);
+  --ink:oklch(94% .012 80);--ink2:oklch(94% .012 80 / .72);
+  --edge:oklch(94% .012 80 / .12);--edge-strong:oklch(94% .012 80 / .5);
+  --primary:oklch(50% .17 24);--primary-hi:oklch(56% .17 24);--primary-lo:oklch(44% .165 24);--primary-glow:oklch(50% .17 24 / .55);--accent:oklch(61% .17 24);
+  --ok:oklch(79% .15 155);--near:oklch(81% .13 70);--far:oklch(73% .16 25);
+}}
+@media (prefers-contrast:more){:root{--ink2:var(--ink);--edge:color-mix(in oklch,var(--ink) 40%,transparent);--edge-strong:var(--ink)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:1ms!important;animation-duration:1ms!important;animation-delay:0ms!important}}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;-webkit-tap-highlight-color:transparent;overflow-x:clip}
-.wrap{max-width:560px;margin:0 auto;padding:18px 16px 40px}
+body{margin:0;background:var(--canvas);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;-webkit-tap-highlight-color:transparent;overflow-x:clip}
+.wrap{max-width:560px;margin:0 auto;padding:16px 16px 24px}
+.wrap>*+*{margin-top:24px}
 button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.card{background:var(--raised);border:1px solid var(--edge);border-radius:var(--r-card);padding:var(--p)}
+.mut{color:var(--ink2)}
+/* Felder: eigener Radius, da Abstand ≥ 16 px (R3); bedeutungstragender Rand ≥ 3:1 (R41) */
+.field{min-height:48px;border:1px solid var(--edge-strong);border-radius:var(--r-field);background:var(--well);padding:0 16px;font-size:16px}
+.press{transition:transform var(--dur) var(--ease),background-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease)}
+.press:active{transform:scale(.96)}
 </style>
 </head>
 <body>
 <div class="wrap">
 
 <style>
-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
-h1{font:600 30px/1.05 Fraunces,Georgia,serif;margin:0}
-.sel{position:relative}
-.sel select{appearance:none;-webkit-appearance:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 40px 10px 14px;min-height:44px;font-size:16px;font-weight:600;cursor:pointer}
-.sel::after{content:"";position:absolute;right:16px;top:50%;width:8px;height:8px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:translateY(-70%) rotate(45deg);pointer-events:none}
-select:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--felt);outline-offset:2px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+h1{font-size:28px;line-height:1.1;font-weight:600;margin:0;letter-spacing:-.01em}
+.sel{position:relative;display:block}
+.sel select{appearance:none;-webkit-appearance:none;padding-right:44px;font-weight:500;cursor:pointer}
+.sel select:hover{background:color-mix(in oklch,var(--well),var(--ink) 4%)}
+.sel::after{content:"";position:absolute;right:18px;top:50%;width:8px;height:8px;border-right:2px solid var(--ink2);border-bottom:2px solid var(--ink2);transform:translateY(-70%) rotate(45deg);pointer-events:none}
 </style>
 <header>
   <h1>Stimmgerät</h1>
-  <label class="sel"><span class="vh" style="position:absolute;left:-9999px">Instrument</span>
-    <select id="inst" aria-label="Instrument">
+  <label class="sel"><span class="vh">Instrument</span>
+    <select id="inst" class="field press">
       <option value="klavier">Klavier</option>
       <option value="geige">Geige</option>
       <option value="bratsche">Bratsche</option>
@@ -49,89 +73,147 @@ select:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid 
 </header>
 
 <style>
-.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px 18px 16px;box-shadow:0 1px 0 rgba(0,0,0,.03),0 10px 30px -18px rgba(60,30,20,.35)}
-.top{display:flex;justify-content:space-between;gap:10px;color:var(--mut);font-size:14px}
-#note{font:600 clamp(64px,22vw,104px)/1 Fraunces,Georgia,serif;text-align:center;margin:10px 0 2px;letter-spacing:-.01em;transition:color .2s}
-#sub{text-align:center;color:var(--mut);font-size:14px;min-height:21px}
-.gauge{position:relative;height:46px;margin:18px 4px 4px;border-radius:10px;background:
-  linear-gradient(var(--line),var(--line)) 50% 0/2px 100% no-repeat,
-  repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 10%) 0 100%/100% 12px no-repeat;
-  border-bottom:1px solid var(--line)}
-.zone{position:absolute;left:48%;width:4%;top:0;bottom:0;background:color-mix(in srgb,var(--ok) 22%,transparent);border-radius:4px}
-#mark{position:absolute;top:-4px;bottom:-4px;width:6px;margin-left:-3px;left:50%;border-radius:3px;background:var(--mut);transition:left .12s linear,background .2s;opacity:.35}
-.scale span:last-child{text-align:right}.scale{display:grid;grid-template-columns:1fr auto 1fr;font-size:13px;color:var(--mut);margin:2px 0 0;font-variant-numeric:tabular-nums}
-#dir{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
-#dir b{font-size:20px;font-weight:600}
-#dir span{color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
-.lvl{height:4px;border-radius:2px;background:var(--line);margin-top:12px;overflow:hidden}
-.lvl i{display:block;height:100%;width:0;background:var(--mut);transition:width .1s}
+/* Anzeige: erhöhte Karte; Skala als Vertiefung (R36); Zeiger per transform (R44, R61) */
+.top{display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:500}
+#note{font-size:clamp(64px,22vw,96px);line-height:1;font-weight:600;text-align:center;margin-top:16px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;transition:color var(--dur) var(--ease),opacity var(--dur) var(--ease)}
+#sub{text-align:center;font-size:14px;min-height:21px;margin-top:8px;font-variant-numeric:tabular-nums}
+.gauge{position:relative;height:48px;margin-top:16px;border-radius:8px;background:
+  linear-gradient(var(--edge-strong),var(--edge-strong)) 50% 0/2px 100% no-repeat,
+  repeating-linear-gradient(90deg,var(--edge) 0 1px,transparent 1px 10%) 0 100%/100% 12px no-repeat,var(--well);
+  box-shadow:inset 0 0 0 1px var(--edge)}
+.zone{position:absolute;left:48%;width:4%;top:0;bottom:0;background:color-mix(in oklch,var(--ok) 24%,transparent)}
+.needle{position:absolute;inset:0;transform:translateX(calc(var(--c,0) * 1%));transition:transform 160ms var(--ease)}
+#mark{position:absolute;left:50%;top:-4px;bottom:-4px;width:6px;margin-left:-3px;border-radius:3px;background:var(--ink2);opacity:.4;transition:background-color var(--dur) var(--ease),opacity var(--dur) var(--ease)}
+.scale{display:grid;grid-template-columns:1fr auto 1fr;font-size:13px;margin-top:8px;font-variant-numeric:tabular-nums}
+.scale span:last-child{text-align:right}
+#dir{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:16px;padding-top:16px;border-top:1px solid var(--edge)}
+#dir b{font-size:clamp(17px,5vw,20px);font-weight:600;transition:color var(--dur) var(--ease)}
+#dir span{font-variant-numeric:tabular-nums;white-space:nowrap}
 #read[data-k=ok] #mark{background:var(--ok);opacity:1}#read[data-k=ok] #note,#read[data-k=ok] #dir b{color:var(--ok)}
 #read[data-k=near] #mark{background:var(--near);opacity:1}#read[data-k=near] #dir b{color:var(--near)}
-#read[data-k=far] #mark{background:var(--felt);opacity:1}#read[data-k=far] #dir b{color:var(--felt)}
-#read.stale #note,#read.stale #mark,#read.stale #dir{opacity:.4}
+#read[data-k=far] #mark{background:var(--far);opacity:1}#read[data-k=far] #dir b{color:var(--far)}
+#read.stale #note,#read.stale .needle,#read.stale #dir b{opacity:.45}
 </style>
 <section class="card" id="read" data-k="">
-  <div class="top"><span id="tgt">Ziel: automatisch</span><span id="hz">– Hz</span></div>
+  <div class="top mut"><span id="tgt">Ziel: automatisch</span><span id="hz">– Hz</span></div>
   <div id="note">–</div>
-  <div id="sub">Mikrofon starten, dann Ton anschlagen</div>
-  <div class="gauge"><div class="zone"></div><div id="mark"></div></div>
-  <div class="scale"><span>−50</span><span>0</span><span>+50 Cent</span></div>
-  <div id="dir"><b id="dirT">Bereit</b><span id="dirC"></span></div>
-  <div class="lvl"><i id="lvl"></i></div>
+  <div id="sub" class="mut">Mikrofon starten, dann Ton anschlagen</div>
+  <div class="gauge" aria-hidden="true"><div class="zone"></div><div class="needle"><div id="mark"></div></div></div>
+  <div class="scale mut" aria-hidden="true"><span>−50</span><span>0</span><span>+50 Cent</span></div>
+  <div id="dir" aria-live="polite"><b id="dirT">Bereit</b><span id="dirC" class="mut"></span></div>
 </section>
 
 <style>
-.btns{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:10px;margin:14px 0 6px}
-.go{display:block;width:100%;min-height:54px;margin:0;border:0;border-radius:14px;background:var(--felt);color:#fff;font-weight:600;font-size:17px;cursor:pointer}
-.go.on{background:var(--ink);color:var(--bg)}
-.pl{background:var(--card);color:var(--ink);border:1px solid var(--line)}
-.pl.on{background:var(--ok);border-color:var(--ok);color:#fff}
-#err{color:var(--felt);font-size:14px;min-height:0}
-#err:not(:empty){margin:6px 0 10px}
+/* Haupt-Button: vier Licht-Ebenen, Verlauf, beim Drücken umgekehrt (R6–R8, R12);
+   Zustand im Button selbst: „Hört zu“ mit Pegel (R20) */
+.btns{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px;margin-top:16px!important}
+.btn{min-height:48px;width:100%;border-radius:var(--r-field);font-weight:500;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 12px;white-space:nowrap}
+.go{border:0;color:var(--on-primary);background:var(--primary);background:linear-gradient(var(--primary-hi),var(--primary));
+  box-shadow:inset 0 1px 0 #ffffff59,inset 0 -2px 0 #0003,0 1px 2px #0006,0 8px 24px -6px var(--primary-glow)}
+.go:active{transform:translateY(1px) scale(.96);box-shadow:inset 0 2px 4px #0004}
+.go[aria-pressed=true]{background:linear-gradient(var(--primary),var(--primary-lo))}
+.lv{display:none;gap:3px;align-items:center;height:18px}
+.go[aria-pressed=true] .lv{display:flex}
+.lv i{display:block;width:3px;height:18px;border-radius:2px;background:currentColor;transform-origin:50% 100%;
+  transform:scaleY(clamp(.15,calc(var(--lv,0) * 5 - var(--i)),1));transition:transform 90ms linear}
+.pl{background:var(--raised);border:1px solid var(--edge-strong)}
+.pl:hover{background:color-mix(in oklch,var(--raised),var(--ink) 4%)}
+.pl[aria-pressed=true]{background:var(--ink);color:var(--canvas);border-color:var(--ink)}
+#err{color:var(--far);font-size:14px;margin-top:8px!important}
+#err:empty{display:none}
 </style>
-<div class="btns"><button id="go" class="go">Mikrofon starten</button><button id="play" class="go pl">♪ Ton spielen</button></div>
+<div class="btns">
+  <button id="go" class="btn go press" aria-pressed="false"><span id="goT">Mikrofon starten</span><span class="lv" aria-hidden="true"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i></span></button>
+  <button id="play" class="btn pl press" aria-pressed="false">♪ Ton spielen</button>
+</div>
 <div id="err" role="alert"></div>
 
 <style>
-#pick{margin:16px 0}
-.ph{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px;color:var(--mut);margin-bottom:8px}
-.kb{display:flex;overflow-x:auto;padding-bottom:10px;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
-.wk{position:relative;flex:0 0 28px;height:118px;background:#fffdf6;border:1px solid #2b2620;border-left-width:0;border-radius:0 0 5px 5px;cursor:pointer}
+/* Auswahl: Tastatur in Klavierfarben; Saiten als Join-Gruppe (R35) mit Stagger (R11) */
+.ph{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 8px;font-size:14px;margin-bottom:8px;color:var(--ink2)}
+#lockL{white-space:nowrap}
+.kb{display:flex;overflow-x:auto;padding-bottom:8px;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.wk{position:relative;flex:0 0 32px;height:128px;background:var(--key-w);border:1px solid var(--key-edge);border-left-width:0;border-radius:0 0 6px 6px;cursor:pointer;transition:background-color var(--dur) var(--ease)}
 .wk:first-child{border-left-width:1px}
-.wk span{position:absolute;bottom:5px;left:0;right:0;text-align:center;font-size:10px;color:#6d665a;pointer-events:none}
-.bk{position:absolute;right:-9px;top:-1px;width:18px;height:72px;background:#1b1916;border-radius:0 0 4px 4px;z-index:2;cursor:pointer}
-.wk.on{background:#f3c9cc}.bk.on{background:#b3303b}
-.wk.tg{box-shadow:inset 0 -6px 0 #17784a}.bk.tg{box-shadow:inset 0 -6px 0 #4cc98a}
-.strs{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:8px}
-.st{min-height:76px;border:1px solid var(--line);border-radius:14px;background:var(--card);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
-.st b{font:600 26px/1 Fraunces,Georgia,serif}
-.st small{color:var(--mut);font-size:13px;font-variant-numeric:tabular-nums}
-.st.on{border-color:var(--felt);background:color-mix(in srgb,var(--felt) 10%,var(--card))}
-.st.tg{border:2px solid var(--ok)}
-.hint{font-size:13px;color:var(--mut);margin:6px 0 0}
+.wk span{position:absolute;bottom:8px;left:0;right:0;text-align:center;font-size:11px;font-weight:500;color:var(--key-lbl);pointer-events:none}
+.bk{position:absolute;right:-10px;top:-1px;width:20px;height:80px;background:var(--key-b);border-radius:0 0 4px 4px;z-index:2;cursor:pointer;transition:background-color var(--dur) var(--ease)}
+.wk.on{background:color-mix(in oklch,var(--key-w),var(--primary) 22%)}.bk.on{background:var(--primary)}
+.wk.tg{box-shadow:inset 0 -8px 0 oklch(49% .13 155)}.bk.tg{box-shadow:inset 0 -8px 0 oklch(72% .15 155)}
+.strs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border:1px solid var(--edge-strong);border-radius:var(--r-card);overflow:hidden;background:var(--raised)}
+.st{min-height:72px;border:0;border-left:1px solid var(--edge);border-radius:0;background:transparent;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  animation:rise 240ms var(--ease) both;animation-delay:calc(var(--i) * 40ms)}
+.st:first-child{border-left:0;border-radius:15px 0 0 15px}
+.st:last-child{border-radius:0 15px 15px 0}
+@media (max-width:420px){.st .u{display:none}}
+.st:hover{background:color-mix(in oklch,var(--raised),var(--ink) 4%)}
+.st:focus-visible{outline-offset:-4px}
+.st b{font-size:24px;line-height:1;font-weight:600}
+.st small{font-size:13px;font-variant-numeric:tabular-nums;color:var(--ink2)}
+.st.on{background:color-mix(in oklch,var(--raised),var(--ink) 7%)}
+.st.tg{background:color-mix(in oklch,var(--raised),var(--accent) 14%);box-shadow:inset 0 0 0 2px var(--accent)}
+@keyframes rise{from{opacity:0;transform:translateY(4px) scale(.96)}}
 </style>
 <section id="pick"></section>
 
 <style>
-.set{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
-.set label{display:flex;align-items:center;gap:8px;min-height:44px}
-#a4{width:84px;min-height:40px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px;text-align:right}
-#pure{width:22px;height:22px;accent-color:var(--felt)}
-.mini{min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px}
-details{margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 14px}
-summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}
-details ul{margin:0 0 12px;padding-left:20px}details li{margin:6px 0}
-.foot{font-size:13px;color:var(--mut);margin-top:14px}
+/* Aufklappbare Karten mit Knopf oben rechts (R52), Höhe animiert (R44) */
+details.card{padding:0}
+summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:64px;padding:0 16px;font-weight:600;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+summary::-webkit-details-marker{display:none}
+summary:focus-visible{outline:none}
+summary:focus-visible .tgl{outline:2px solid var(--accent);outline-offset:2px}
+.tgl{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--raised2);border:1px solid var(--edge-strong);transition:transform var(--dur) var(--ease),background-color var(--dur) var(--ease)}
+summary:hover .tgl{background:color-mix(in oklch,var(--raised2),var(--ink) 4%)}
+summary:active .tgl{transform:scale(.96)}
+.tgl svg{transition:transform var(--dur) var(--ease)}
+details[open] .tgl svg{transform:rotate(180deg)}
+details::details-content{block-size:0;overflow:hidden;transition:block-size var(--dur) var(--ease),content-visibility var(--dur) allow-discrete}
+details[open]::details-content{block-size:auto}
+.dbody{padding:0 16px 16px;display:grid;gap:8px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:48px}
+.row>span{font-weight:500}
+#a4{width:112px;text-align:right;font-variant-numeric:tabular-nums}
+.a4w{display:flex;align-items:center;gap:8px}
+/* Segmented Control: vertiefter Track, erhöhtes gleitendes Segment; Radius innen = 12 − 4 = 8 (R1) */
+.seg{position:relative;display:grid;grid-template-columns:1fr 1fr;padding:4px;border-radius:var(--r-field);background:var(--sunken);box-shadow:inset 0 0 0 1px var(--edge);min-width:208px}
+.seg label{position:relative;z-index:1;display:grid;place-items:center;min-height:40px;padding:0 12px;border-radius:8px;cursor:pointer;font-weight:500;font-size:15px;color:var(--ink2);transition:color var(--dur) var(--ease)}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label:has(:checked){color:var(--ink)}
+.seg label:has(:focus-visible){outline:2px solid var(--accent);outline-offset:-2px}
+.seg .ind{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:8px;background:var(--raised2);box-shadow:inset 0 0 0 1px var(--edge);transition:transform 280ms var(--ease)}
+.seg:has(label:last-of-type :checked) .ind{transform:translateX(100%)}
+/* Schalter (R41: Rand ≥ 3:1) */
+.sw{appearance:none;-webkit-appearance:none;margin:0;flex:none;width:52px;height:32px;border-radius:16px;background:var(--sunken);box-shadow:inset 0 0 0 1px var(--edge-strong);position:relative;cursor:pointer;transition:background-color var(--dur) var(--ease)}
+.sw::after{content:"";position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:12px;background:var(--raised2);box-shadow:0 1px 2px #0004;transition:transform 280ms var(--ease)}
+.sw:checked{background:var(--accent);box-shadow:none}
+.sw:checked::after{transform:translateX(20px);background:#fff}
+details ul{margin:0;padding-left:20px}details li+li{margin-top:8px}
+.foot{font-size:13px;color:var(--ink2)}
+.foot p{margin:0}.foot p+p{margin-top:8px}
 </style>
-<div class="set">
-  <label>Kammerton A4 <input id="a4" type="number" inputmode="decimal" min="415" max="466" step="1" value="440"> Hz</label>
-  <label id="pureL"><input type="checkbox" id="pure" checked> reine Quinten</label>
-  <label>Klang <select id="snd" class="mini"><option value="rec">Aufnahme</option><option value="syn">Synthese (offline)</option></select></label>
-</div>
-<details id="tips"><summary>So gehst du vor</summary><ul id="tipsL"></ul></details>
-<p class="foot">Die Messung läuft nur auf diesem Gerät, es wird nichts aufgezeichnet oder gesendet. Mikrofonzugriff braucht eine https-Adresse. Kein Ton zu hören? Lautstärke prüfen – am PC auch, ob Windows andere Töne während Mikrofonnutzung absenkt.</p>
-<p class="foot">Aufnahmen: Salamander Grand Piano von Alexander Holm (CC BY 3.0) sowie Samples aus „tonejs-instruments“ von N. Brosowsky (Quellen u. a. VSCO 2 und Freesound). Werden beim ersten Abspielen aus dem Internet geladen; ohne Verbindung klingt die Synthese.</p>
-<p class="foot" id="ver">Version V04</p>
+<details class="card" id="setD" open>
+  <summary><span>Einstellungen</span><span class="tgl" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg></span></summary>
+  <div class="dbody">
+    <div class="row"><label for="a4">Kammerton A4</label><span class="a4w"><input id="a4" class="field" type="number" inputmode="decimal" min="415" max="466" step="1" value="440"><span class="mut">Hz</span></span></div>
+    <div class="row"><span id="sndL">Klang</span>
+      <div class="seg" role="radiogroup" aria-labelledby="sndL">
+        <label><input type="radio" name="snd" value="rec" checked>Aufnahme</label>
+        <label><input type="radio" name="snd" value="syn">Synthese</label>
+        <i class="ind" aria-hidden="true"></i>
+      </div>
+    </div>
+    <div class="row" id="pureL"><label for="pure">Reine Quinten <span class="mut" style="font-weight:400">(Streicher)</span></label><input type="checkbox" role="switch" id="pure" class="sw" checked></div>
+  </div>
+</details>
+<details class="card" id="tips">
+  <summary><span>So gehst du vor</span><span class="tgl" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg></span></summary>
+  <div class="dbody"><ul id="tipsL"></ul></div>
+</details>
+<footer class="foot">
+<p>Die Messung läuft nur auf diesem Gerät, es wird nichts aufgezeichnet oder gesendet. Mikrofonzugriff braucht eine https-Adresse. Kein Ton zu hören? Lautstärke prüfen – am PC auch, ob Windows andere Töne während Mikrofonnutzung absenkt.</p>
+<p>Aufnahmen: Salamander Grand Piano von Alexander Holm (CC BY 3.0) sowie Samples aus „tonejs-instruments“ von N. Brosowsky (Quellen u. a. VSCO 2 und Freesound). Werden beim ersten Abspielen aus dem Internet geladen; ohne Verbindung klingt die Synthese.</p>
+<p id="ver">Version V05</p>
+</footer>
 
 </div>
 <script>
@@ -451,7 +533,7 @@ function showTone(){
   $('note').textContent=name(m);$('hz').textContent=fmt(f,1)+' Hz';
   $('sub').textContent=(INST[S.inst].keys?`Taste ${m-20} · `:'')+fmt(f,1)+' Hz · '+sampleState(S.inst,m);
   $('dirT').textContent='Referenzton läuft';$('dirC').textContent='';
-  $('read').dataset.k='';$('read').classList.remove('stale');$('mark').style.left='50%';
+  $('read').dataset.k='';$('read').classList.remove('stale');$('read').style.setProperty('--c',0);
   hl(m);sound();
 }
 function playOn(){
@@ -459,7 +541,7 @@ function playOn(){
   setSession('playback');
   audio();
   const r=pctx.resume();
-  playing=true;$('play').classList.add('on');$('play').textContent='■ Ton stoppen';$('err').textContent='';
+  playing=true;$('play').setAttribute('aria-pressed','true');$('play').textContent='■ Ton stoppen';$('err').textContent='';
   (INST[S.inst].s||[]).forEach(m=>getSample(S.inst,m));
   showTone();
   Promise.resolve(r).catch(()=>{}).then(()=>setTimeout(()=>{
@@ -469,7 +551,7 @@ function playOn(){
 function playOff(){
   if(!playing)return;
   clearInterval(rTimer);rTimer=null;killVoice();
-  playing=false;$('play').classList.remove('on');$('play').textContent='♪ Ton spielen';
+  playing=false;$('play').setAttribute('aria-pressed','false');$('play').textContent='♪ Ton spielen';
   $('dirT').textContent='Bereit';
   if(resume){resume=false;start()}
 }
@@ -483,11 +565,11 @@ function renderPick(){
       const nx=m+1,b=m<108&&BLK.includes(pc(nx));
       h+=`<div class="wk" data-n="${m}">${b?`<div class="bk" data-n="${nx}"></div>`:''}${pc(m)===0?`<span>${name(m)}</span>`:''}</div>`;
     }
-    p.innerHTML=`<div class="ph"><span>Taste antippen = als Ziel festlegen</span><span id="lockL"></span></div><div class="kb" id="kb">${h}</div>`;
+    p.innerHTML=`<div class="ph"><span>Taste antippen: als Ziel festlegen</span><span id="lockL"></span></div><div class="kb" id="kb">${h}</div>`;
     requestAnimationFrame(()=>scrollKey(lock??60,false));
   }else if(I.s){
     const n=I.s.length;
-    p.innerHTML=`<div class="ph"><span>Saite antippen = festlegen</span><span id="lockL"></span></div><div class="strs">${I.s.map((m,i)=>`<button class="st" data-n="${m}" aria-label="${n-i}. Saite ${NM[pc(m)]}"><b>${NM[pc(m)]}</b><small>${fmt(fT(m),1)} Hz</small></button>`).join('')}</div>`;
+    p.innerHTML=`<div class="ph"><span>Saite antippen: festlegen</span><span id="lockL"></span></div><div class="strs">${I.s.map((m,i)=>`<button class="st press" style="--i:${i}" data-n="${m}" aria-label="${n-i}. Saite ${NM[pc(m)]}"><b>${NM[pc(m)]}</b><small>${fmt(fT(m),1)}<span class="u"> Hz</span></small></button>`).join('')}</div>`;
   }else p.innerHTML='';
   $('pureL').style.display=I.q?'':'none';
   $('tipsL').innerHTML=TIPS[S.inst].map(t=>`<li>${t}</li>`).join('');
@@ -497,7 +579,7 @@ function markLock(){
   document.querySelectorAll('#pick .tg').forEach(e=>e.classList.remove('tg'));
   if(lock!=null)document.querySelector(`#pick [data-n="${lock}"]`)?.classList.add('tg');
   $('tgt').textContent=lock!=null?`Ziel: ${name(lock)} (fest)`:'Ziel: automatisch';
-  const l=$('lockL');if(l)l.textContent=lock!=null?'erneut antippen = automatisch':'';
+  const l=$('lockL');if(l)l.textContent=lock!=null?'nochmal: automatisch':'';
 }
 function scrollKey(m,smooth){
   const kb=$('kb'),el=kb&&kb.querySelector(`[data-n="${m}"]`);if(!el)return;
@@ -517,10 +599,10 @@ function show(f){
   $('note').textContent=name(m);
   $('hz').textContent=fmt(f,1)+' Hz';
   $('sub').textContent=(I.keys?`Taste ${m-20} · `:label)+`Soll ${fmt(fT(m),1)} Hz`+(oct?' · andere Oktave erkannt':'');
-  $('mark').style.left=(50+Math.max(-50,Math.min(50,c)))+'%';
+  $('read').style.setProperty('--c',Math.max(-50,Math.min(50,c)).toFixed(2));
   const a=Math.abs(c);let t,k;
   if(a<=2){t='Passt ✓';k='ok'}
-  else{t=(a>20?'Deutlich ':a>5?'Etwas ':'Minimal ')+(c<0?'höher stimmen ↑':'tiefer stimmen ↓');k=a>5?'far':'near'}
+  else{t=(a>20?'Deutlich ':a>5?'Etwas ':'Minimal ')+(c<0?'höher stimmen\u00a0↑':'tiefer stimmen\u00a0↓');k=a>5?'far':'near'}
   if(I.s&&lock==null&&a>150){t='Kein Saitenton erkannt';k=''}
   $('dirT').textContent=t;
   $('dirC').textContent=(c>0?'+':c<0?'−':'')+fmt(a,1)+' Cent';
@@ -531,7 +613,7 @@ function show(f){
 function tick(){
   an.getFloatTimeDomainData(buf);
   const r=detect(buf,ctx.sampleRate,INST[S.inst].min),now=performance.now();
-  $('lvl').style.width=Math.min(100,r.rms*500)+'%';
+  $('go').style.setProperty('--lv',Math.min(1,r.rms*6).toFixed(2));
   if(!r.f){if(now-lastT>1500)$('read').classList.add('stale');return}
   if(hist.length&&Math.abs(1200*Math.log2(r.f/hist[hist.length-1]))>40)hist=[];
   hist.push(r.f);if(hist.length>5)hist.shift();
@@ -555,7 +637,7 @@ async function start(){
     ctx.createMediaStreamSource(stream).connect(an);
     buf=new Float32Array(an.fftSize);
     timer=setInterval(tick,90);
-    $('go').textContent='Stoppen';$('go').classList.add('on');
+    $('goT').textContent='Hört zu';$('go').setAttribute('aria-pressed','true');$('go').setAttribute('aria-label','Mikrofon stoppen');
     $('sub').textContent='Ton anschlagen …';$('dirT').textContent='Höre zu';
     try{wake=await navigator.wakeLock?.request('screen')}catch(e){}
   }catch(e){
@@ -568,8 +650,8 @@ function stop(){
   stream?.getTracks().forEach(t=>t.stop());stream=null;
   ctx?.close();ctx=null;
   try{wake?.release()}catch(e){}wake=null;
-  $('go').textContent='Mikrofon starten';$('go').classList.remove('on');
-  $('lvl').style.width='0';$('read').classList.add('stale');
+  $('goT').textContent='Mikrofon starten';$('go').setAttribute('aria-pressed','false');$('go').removeAttribute('aria-label');
+  $('go').style.setProperty('--lv',0);$('read').classList.add('stale');
 }
 
 $('go').addEventListener('click',()=>{if(timer)stop();else{resume=false;playOff();start()}});
@@ -579,8 +661,14 @@ $('inst').addEventListener('change',e=>{S.inst=e.target.value;lock=null;hist=[];
 $('a4').value=S.a4;
 $('a4').addEventListener('change',e=>{const v=parseFloat(String(e.target.value).replace(',','.'));if(v>=415&&v<=466){S.a4=v;save();renderPick();showTone()}else e.target.value=S.a4});
 $('pure').checked=S.pure;
-$('snd').value=S.snd==='syn'?'syn':'rec';
-$('snd').addEventListener('change',e=>{S.snd=e.target.value;save();showTone()});
+document.querySelector(`input[name=snd][value=${S.snd==='syn'?'syn':'rec'}]`).checked=true;
+document.querySelectorAll('input[name=snd]').forEach(r=>r.addEventListener('change',e=>{S.snd=e.target.value;save();showTone()}));
+/* Auf-/Zuklappzustand der Karten merken (R52) */
+S.open=S.open||{};
+for(const d of document.querySelectorAll('details[id]')){
+  if(d.id in S.open)d.open=!!S.open[d.id];
+  d.addEventListener('toggle',()=>{S.open[d.id]=d.open;save()});
+}
 $('pure').addEventListener('change',e=>{S.pure=e.target.checked;save();renderPick();showTone()});
 $('pick').addEventListener('click',e=>{
   const el=e.target.closest('[data-n]');if(!el)return;
