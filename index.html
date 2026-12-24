@@ -67,6 +67,7 @@ h1{font-size:28px;line-height:1.1;font-weight:600;margin:0;letter-spacing:-.01em
       <option value="bratsche">Bratsche</option>
       <option value="cello">Cello</option>
       <option value="gitarre">Gitarre</option>
+      <option value="akkordeon">Akkordeon</option>
       <option value="chrom">Chromatisch</option>
     </select>
   </label>
@@ -88,7 +89,7 @@ h1{font-size:28px;line-height:1.1;font-weight:600;margin:0;letter-spacing:-.01em
 .scale span:last-child{text-align:right}
 #dir{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:16px;padding-top:16px;border-top:1px solid var(--edge)}
 #dir b{font-size:clamp(17px,5vw,20px);font-weight:600;transition:color var(--dur) var(--ease)}
-#dir span{font-variant-numeric:tabular-nums;white-space:nowrap}
+#dir span{flex:none;font-variant-numeric:tabular-nums;white-space:nowrap}
 #read[data-k=ok] #mark{background:var(--ok);opacity:1}#read[data-k=ok] #note,#read[data-k=ok] #dir b{color:var(--ok)}
 #read[data-k=near] #mark{background:var(--near);opacity:1}#read[data-k=near] #dir b{color:var(--near)}
 #read[data-k=far] #mark{background:var(--far);opacity:1}#read[data-k=far] #dir b{color:var(--far)}
@@ -156,6 +157,37 @@ h1{font-size:28px;line-height:1.1;font-weight:600;margin:0;letter-spacing:-.01em
 <section id="pick"></section>
 
 <style>
+/* Messprotokoll Akkordeon: Punkt auf der Taste = schlechtester Wert aus Druck und Zug */
+.wk[data-q]::after,.bk[data-q]::after{content:"";position:absolute;left:50%;bottom:28px;width:10px;height:10px;margin-left:-5px;border-radius:5px;background:var(--q);box-shadow:0 0 0 1px #fff;pointer-events:none}
+.bk[data-q]::after{bottom:12px}
+[data-q=ok]{--q:oklch(52% .14 155)}[data-q=near]{--q:oklch(72% .15 70)}[data-q=far]{--q:oklch(55% .2 25)}
+#prot h2{font-size:16px;line-height:1.5;font-weight:600;margin:0}
+#prot p{margin:8px 0 0;font-size:14px}
+#prot table{width:100%;border-collapse:collapse;margin-top:8px;font-variant-numeric:tabular-nums}
+#prot th{font-size:13px;font-weight:500;color:var(--ink2)}
+#prot th,#prot td{text-align:right;height:44px;border-bottom:1px solid var(--edge);padding:0 4px}
+#prot th:first-child{text-align:left}#prot tbody th{font-size:16px;font-weight:600;color:var(--ink)}
+#prot td[data-k=ok]{color:var(--ok)}#prot td[data-k=near]{color:var(--near)}#prot td[data-k=far]{color:var(--far);font-weight:600}
+#prot td:last-child,#prot th:last-child{width:48px;padding:0}
+.del{width:44px;height:44px;border:0;background:none;color:var(--ink2);cursor:pointer;border-radius:10px;font-size:18px}
+.del:hover{background:color-mix(in oklch,var(--raised),var(--ink) 4%)}
+#prot .btn{margin-top:16px}
+</style>
+<section class="card" id="prot" style="display:none" aria-labelledby="protH">
+  <div class="row"><h2 id="protH">Balgrichtung</h2>
+    <div class="seg" role="radiogroup" aria-labelledby="protH">
+      <label><input type="radio" name="bal" value="d" checked>Druck</label>
+      <label><input type="radio" name="bal" value="z">Zug</label>
+      <i class="ind" aria-hidden="true"></i>
+    </div>
+  </div>
+  <p id="protS" class="mut"></p>
+  <button id="protA" class="btn pl press" style="display:none"></button>
+  <div id="protT"></div>
+  <button id="protX" class="btn pl press" style="display:none">Alle Messwerte löschen</button>
+</section>
+
+<style>
 /* Aufklappbare Karten mit Knopf oben rechts (R52), Höhe animiert (R44) */
 details.card{padding:0}
 summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:64px;padding:0 16px;font-weight:600;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
@@ -194,8 +226,8 @@ details ul{margin:0;padding-left:20px}details li+li{margin-top:8px}
 <details class="card" id="setD" open>
   <summary><span>Einstellungen</span><span class="tgl" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg></span></summary>
   <div class="dbody">
-    <div class="row"><label for="a4">Kammerton A4</label><span class="a4w"><input id="a4" class="field" type="number" inputmode="decimal" min="415" max="466" step="1" value="440"><span class="mut">Hz</span></span></div>
-    <div class="row"><span id="sndL">Klang</span>
+    <div class="row"><label for="a4">Kammerton A4</label><span class="a4w"><input id="a4" class="field" type="number" inputmode="decimal" min="415" max="466" step="0.1" value="440"><span class="mut">Hz</span></span></div>
+    <div class="row" id="sndR"><span id="sndL">Klang</span>
       <div class="seg" role="radiogroup" aria-labelledby="sndL">
         <label><input type="radio" name="snd" value="rec" checked>Aufnahme</label>
         <label><input type="radio" name="snd" value="syn">Synthese</label>
@@ -212,7 +244,7 @@ details ul{margin:0;padding-left:20px}details li+li{margin-top:8px}
 <footer class="foot">
 <p>Die Messung läuft nur auf diesem Gerät, es wird nichts aufgezeichnet oder gesendet. Mikrofonzugriff braucht eine https-Adresse. Kein Ton zu hören? Lautstärke prüfen – am PC auch, ob Windows andere Töne während Mikrofonnutzung absenkt.</p>
 <p>Aufnahmen: Salamander Grand Piano von Alexander Holm (CC BY 3.0) sowie Samples aus „tonejs-instruments“ von N. Brosowsky (Quellen u. a. VSCO 2 und Freesound). Werden beim ersten Abspielen aus dem Internet geladen; ohne Verbindung klingt die Synthese.</p>
-<p id="ver">Version V05</p>
+<p id="ver">Version V06</p>
 </footer>
 
 </div>
@@ -222,11 +254,12 @@ const $=id=>document.getElementById(id);
 const NM=['C','Cis','D','Dis','E','F','Fis','G','Gis','A','B','H'];
 const BLK=[1,3,6,8,10];
 const INST={
-  klavier:{min:25,keys:1},
+  klavier:{min:25,keys:[21,108],mid:60},
   geige:{min:150,ref:69,q:1,s:[55,62,69,76]},
   bratsche:{min:100,ref:69,q:1,s:[48,55,62,69]},
   cello:{min:50,ref:57,q:1,s:[36,43,50,57]},
   gitarre:{min:60,s:[40,45,50,55,59,64]},
+  akkordeon:{min:38,ref:69,keys:[53,93],mid:69,prot:1},
   chrom:{min:30}
 };
 const STR=['Mit dem A anfangen, danach die anderen Saiten.',
@@ -246,6 +279,12 @@ const TIPS={
     'Mechanik so drehen, dass die Saite straffer wird = höher. Von unten an den Ton heranstimmen, dann hält die Stimmung besser.',
     'Saite antippen, um sie festzulegen – dann wird nur noch gegen diese Saite gemessen.',
     '„♪ Ton spielen“ spielt die gewählte Saite als Referenz. Solange der Ton läuft, ist das Mikrofon pausiert.'],
+  akkordeon:['Register mit nur einem Chor wählen (ein einzelner Punkt im Registersymbol). Beim Tremolo klingen absichtlich leicht verstimmte Zungen zusammen – dann gibt es keinen eindeutigen Messwert.',
+    'Jede Taste hat eigene Zungen für Druck und Zug. Erst „Druck“ wählen und alle Tasten durchgehen, dann „Zug“.',
+    'Taste etwa 1–2 Sekunden gleichmäßig und mittellaut halten. Ist der Ton ruhig, wird er automatisch in die Liste übernommen; erneutes Spielen überschreibt den Wert.',
+    'Den Balg nicht zu kräftig bewegen: Bei hohem Druck klingen Zungen tiefer.',
+    'Viele Akkordeons sind etwas höher als 440 Hz gestimmt, oft auf 442 Hz. Liegen alle Töne ähnlich daneben, zuerst den Kammerton anpassen – auffällig sind dann nur noch die Ausreißer.',
+    'Bassknöpfe lassen meist mehrere Oktaven zugleich klingen, dort ist die Anzeige nur ein Anhaltspunkt.'],
   chrom:['Zeigt jeden Ton mit seiner Abweichung an – für alle Instrumente ohne eigenen Modus.',
     'Ein Ton nach dem anderen spielen und ausklingen lassen.']
 };
@@ -303,7 +342,8 @@ let ctx=null,an=null,stream=null,buf=null,timer=null,wake=null;
 let lock=null,hist=[],lastT=0,lastM=null;
 let pctx=null,out=null,voice=null,playing=false,resume=false,rTimer=null,noiseB=null;
 const cache=new Map();
-const KIND={klavier:'piano',chrom:'piano',gitarre:'guitar',geige:'bow',bratsche:'bow',cello:'bow'};
+const KIND={klavier:'piano',chrom:'piano',gitarre:'guitar',geige:'bow',bratsche:'bow',cello:'bow',akkordeon:'reed'};
+const held=k=>k==='bow'||k==='reed';
 const BODY={geige:1,bratsche:0.8,cello:0.42};
 function tgtNote(){const I=INST[S.inst];return lock??lastM??I.ref??(I.s?I.s[0]:69)}
 function hl(m){
@@ -351,7 +391,7 @@ function strikeBuf(f,kind){
 }
 function killVoice(){
   if(!voice)return;const v=voice,t=pctx.currentTime;voice=null;
-  v.g.gain.cancelScheduledValues(t);v.g.gain.setTargetAtTime(0,t,v.kind==='bow'?0.08:0.04);
+  v.g.gain.cancelScheduledValues(t);v.g.gain.setTargetAtTime(0,t,held(v.kind)?0.08:0.04);
   setTimeout(()=>v.nodes.forEach(o=>{try{o.stop()}catch(e){}}),700);
 }
 function strike(f,kind){
@@ -382,6 +422,17 @@ function bowOn(f){
   g.gain.setTargetAtTime(0.9,t,0.07);
   osc.start();nz.start();lfo.start();
   return{kind:'bow',inst:S.inst,osc,g,nodes:[osc,nz,lfo]};
+}
+/* Durchschlagende Zunge: obertonreicher Dauerton ohne Schwebung (ein Chor), Tonhöhe exakt */
+let reedW=null;
+function reedOn(f){
+  const t=pctx.currentTime;
+  if(!reedW){const n=33,im=new Float32Array(n);for(let k=1;k<n;k++)im[k]=(k%2?1:0.7)/k**0.85/(1+(k/14)**2);reedW=pctx.createPeriodicWave(new Float32Array(n),im)}
+  const osc=pctx.createOscillator();osc.setPeriodicWave(reedW);osc.frequency.value=f;
+  const lp=pctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=5000;lp.Q.value=0.5;
+  const g=pctx.createGain();g.gain.value=0;osc.connect(lp);lp.connect(g);g.connect(out);
+  g.gain.setTargetAtTime(0.4,t,0.04);osc.start();
+  return{kind:'reed',inst:S.inst,osc,g,nodes:[osc]};
 }
 /* ---------- Aufnahmen (Samples) ----------
    Klavier: Salamander Grand Piano (Yamaha C5), in kleinen Terzen aufgenommen.
@@ -479,7 +530,8 @@ async function loadSample(set,m){
 /* liefert die fertige Aufnahme für Ton m oder null (lädt dann im Hintergrund) */
 function getSample(inst,m){
   if(S.snd==='syn')return null;
-  const set=SET[inst],L=SRC[set].n,sm=L.reduce((b,c)=>Math.abs(c-m)<Math.abs(b-m)?c:b);
+  const set=SET[inst];if(!set)return null;
+  const L=SRC[set].n,sm=L.reduce((b,c)=>Math.abs(c-m)<Math.abs(b-m)?c:b);
   if(Math.abs(sm-m)>4)return null;
   const key=set+sm,e=SBUF.get(key);
   if(e&&e.buf)return e;
@@ -491,7 +543,7 @@ function getSample(inst,m){
   return null;
 }
 function sampleState(inst,m){
-  if(S.snd==='syn')return'Synthese';
+  if(S.snd==='syn'||!SET[inst])return'Synthese';
   const set=SET[inst],L=SRC[set].n,sm=L.reduce((b,c)=>Math.abs(c-m)<Math.abs(b-m)?c:b);
   if(Math.abs(sm-m)>4)return'Synthese';
   const e=SBUF.get(set+sm);
@@ -515,13 +567,13 @@ function hit(){
 function sound(){
   const m=tgtNote(),f=fT(m),k=KIND[S.inst];
   clearInterval(rTimer);rTimer=null;
-  if(k==='bow'){
+  if(held(k)){
     const sm=getSample(S.inst,m);
     if(sm){
       if(voice&&voice.smp===sm&&voice.inst===S.inst)voice.src.playbackRate.setTargetAtTime(f/sm.f,pctx.currentTime,0.015);
       else smpVoice(sm,f,'bow');
-    }else if(voice&&voice.kind==='bow'&&!voice.smp&&voice.inst===S.inst)voice.osc.frequency.setTargetAtTime(f,pctx.currentTime,0.015);
-    else{killVoice();voice=bowOn(f)}
+    }else if(voice&&voice.kind===k&&!voice.smp&&voice.inst===S.inst)voice.osc.frequency.setTargetAtTime(f,pctx.currentTime,0.015);
+    else{killVoice();voice=k==='reed'?reedOn(f):bowOn(f)}
   }else{
     hit();
     rTimer=setInterval(()=>{if(playing&&KIND[S.inst]!=='bow')hit()},k==='piano'?3200:2600);
@@ -531,7 +583,7 @@ function showTone(){
   if(!playing)return;
   const m=tgtNote(),f=fT(m);
   $('note').textContent=name(m);$('hz').textContent=fmt(f,1)+' Hz';
-  $('sub').textContent=(INST[S.inst].keys?`Taste ${m-20} · `:'')+fmt(f,1)+' Hz · '+sampleState(S.inst,m);
+  $('sub').textContent=(S.inst==='klavier'?`Taste ${m-20} · `:'')+fmt(f,1)+' Hz · '+sampleState(S.inst,m);
   $('dirT').textContent='Referenzton läuft';$('dirC').textContent='';
   $('read').dataset.k='';$('read').classList.remove('stale');$('read').style.setProperty('--c',0);
   hl(m);sound();
@@ -560,18 +612,20 @@ function renderPick(){
   const I=INST[S.inst],p=$('pick');
   if(I.keys){
     let h='';
-    for(let m=21;m<=108;m++){
+    for(let m=I.keys[0];m<=I.keys[1];m++){
       if(BLK.includes(pc(m)))continue;
-      const nx=m+1,b=m<108&&BLK.includes(pc(nx));
+      const nx=m+1,b=m<I.keys[1]&&BLK.includes(pc(nx));
       h+=`<div class="wk" data-n="${m}">${b?`<div class="bk" data-n="${nx}"></div>`:''}${pc(m)===0?`<span>${name(m)}</span>`:''}</div>`;
     }
     p.innerHTML=`<div class="ph"><span>Taste antippen: als Ziel festlegen</span><span id="lockL"></span></div><div class="kb" id="kb">${h}</div>`;
-    requestAnimationFrame(()=>scrollKey(lock??60,false));
+    requestAnimationFrame(()=>scrollKey(lock??I.mid,false));
   }else if(I.s){
     const n=I.s.length;
     p.innerHTML=`<div class="ph"><span>Saite antippen: festlegen</span><span id="lockL"></span></div><div class="strs">${I.s.map((m,i)=>`<button class="st press" style="--i:${i}" data-n="${m}" aria-label="${n-i}. Saite ${NM[pc(m)]}"><b>${NM[pc(m)]}</b><small>${fmt(fT(m),1)}<span class="u"> Hz</span></small></button>`).join('')}</div>`;
   }else p.innerHTML='';
   $('pureL').style.display=I.q?'':'none';
+  $('sndR').style.display=SET[S.inst]?'':'none';
+  renderProt();
   $('tipsL').innerHTML=TIPS[S.inst].map(t=>`<li>${t}</li>`).join('');
   markLock();
 }
@@ -598,7 +652,7 @@ function show(f){
   while(c>600){c-=1200;oct=true}while(c<-600){c+=1200;oct=true}
   $('note').textContent=name(m);
   $('hz').textContent=fmt(f,1)+' Hz';
-  $('sub').textContent=(I.keys?`Taste ${m-20} · `:label)+`Soll ${fmt(fT(m),1)} Hz`+(oct?' · andere Oktave erkannt':'');
+  $('sub').textContent=(S.inst==='klavier'?`Taste ${m-20} · `:label)+`Soll ${fmt(fT(m),1)} Hz`+(oct?' · andere Oktave erkannt':'');
   $('read').style.setProperty('--c',Math.max(-50,Math.min(50,c)).toFixed(2));
   const a=Math.abs(c);let t,k;
   if(a<=2){t='Passt ✓';k='ok'}
@@ -610,16 +664,98 @@ function show(f){
   if(m!==lastM){hl(m);lastM=m}
 }
 
+/* ---------- Messprotokoll (Akkordeon) ----------
+   Gespeichert werden Frequenzen, nicht Cent: So bleibt die Liste richtig, wenn der Kammerton geändert wird.
+   Übernommen wird ein Ton erst, wenn 8 Messungen in Folge (≈ 0,7 s) höchstens 4 Cent streuen und keine Schwebung hörbar ist. */
+let P={d:{},z:{}},bal='d',run=[],runM=null,runN=0,runOk=false,gap=false,old;
+try{const o=JSON.parse(localStorage.getItem('stimmgeraet-akkordeon')||'{}');P={d:o.d||{},z:o.z||{}}}catch(e){}
+const saveP=()=>{try{localStorage.setItem('stimmgeraet-akkordeon',JSON.stringify(P))}catch(e){}};
+const med=a=>{a=[...a].sort((x,y)=>x-y);const h=a.length>>1;return a.length%2?a[h]:(a[h-1]+a[h])/2};
+const centP=(b,m)=>P[b][m]?1200*Math.log2(P[b][m]/fT(+m)):null;
+const rate=c=>Math.abs(c)<=2?'ok':Math.abs(c)<=5?'near':'far';
+const sgn=c=>{const t=fmt(Math.abs(c),1);return(t==='0,0'?'':c>0?'+':'−')+t};
+/* Schwebung (Tremolo): Stärke des Grundtons in 2048er-Fenstern verfolgen (die Gesamtlautstärke taugt
+   nicht, weil jeder Oberton anders schnell schwebt), langsamen Balgverlauf abziehen, Reststreuung bewerten */
+function fund(o,f){
+  const w=2*Math.PI*f/ctx.sampleRate;let a=0,b=0;
+  for(let i=0;i<2048;i++){const v=buf[o+i]*(1-Math.cos(2*Math.PI*i/2048));a+=v*Math.cos(w*i);b+=v*Math.sin(w*i)}
+  return Math.log(Math.hypot(a,b)+1e-9);
+}
+let env=[];
+function beating(){
+  const n=env.length;if(n<16)return false;
+  const mx=(n-1)/2,my=env.reduce((a,b)=>a+b)/n;let sxy=0,sxx=0;
+  env.forEach((v,i)=>{sxy+=(i-mx)*(v-my);sxx+=(i-mx)**2});
+  const k=sxy/sxx;
+  const d=env.map((v,i)=>v-my-k*(i-mx));
+  /* Ein- und Ausklingen ist nur ein einzelner Knick, eine Schwebung wechselt mehrfach das Vorzeichen */
+  let x=0;for(let i=1;i<n;i++)if(d[i]*d[i-1]<0)x++;
+  return x>=3&&Math.sqrt(d.reduce((a,v)=>a+v*v,0)/n)>0.12;
+}
+function runReset(){env=[];run=[];runM=null;runN=0;runOk=false}
+function record(m,r){
+  /* nach dem Umschalten der Balgrichtung erst eine Pause abwarten, sonst landet der alte Ton in der falschen Spalte */
+  if(gap)return;
+  if(m!==runM){runReset();runM=m;old=P[bal][m]}
+  runN++;
+  if(runN>2)for(const o of[buf.length-4096,buf.length-2048])env.push(fund(o,r.f));
+  if(env.length>32)env.splice(0,env.length-32);
+  const c=1200*Math.log2(r.f/fT(m));
+  if(Math.abs(c)>100||r.conf<0.85){run=[];return}
+  run.push(r.f);if(run.length>8)run.shift();
+  const bt=beating();
+  /* langsame Schwebung zeigt sich erst später: bereits notierten Wert zurücknehmen */
+  if(bt&&runOk){runOk=false;if(old)P[bal][m]=old;else delete P[bal][m];saveP();renderProt()}
+  if(bt)run=[];
+  if(run.length===8&&!bt&&1200*Math.log2(Math.max(...run)/Math.min(...run))<=4){
+    P[bal][m]=med(run);
+    if(!runOk){runOk=true;saveP();renderProt()}
+  }
+  if(bt)$('sub').textContent='Schwebung (Tremolo?) – nur einen Chor wählen, ruhig ziehen';
+  else if(runOk)$('sub').textContent+=' · gemerkt ✓';
+  else if(runN>28)$('sub').textContent='Ton schwankt – nur einen Chor wählen, ruhig ziehen';
+}
+/* Tonende: letzten ruhigen Wert sichern */
+function recordEnd(){gap=false;if(runOk){saveP();renderProt()}runReset()}
+function renderProt(){
+  const on=!!INST[S.inst].prot;$('prot').style.display=on?'':'none';if(!on)return;
+  const ms=[...new Set([...Object.keys(P.d),...Object.keys(P.z)])].map(Number).sort((a,b)=>a-b);
+  document.querySelectorAll('#pick [data-q]').forEach(e=>e.removeAttribute('data-q'));
+  const all=[];
+  const rows=ms.map(m=>{
+    const v=['d','z'].map(b=>centP(b,m)),h=v.filter(x=>x!=null);all.push(...h);
+    const w=h.reduce((a,b)=>Math.abs(b)>Math.abs(a)?b:a);
+    document.querySelector(`#pick [data-n="${m}"]`)?.setAttribute('data-q',rate(w));
+    return`<tr><th scope="row">${name(m)}</th>${v.map(c=>c==null?'<td class="mut">–</td>':`<td data-k="${rate(c)}">${sgn(c)}</td>`).join('')}<td><button class="del" data-del="${m}" aria-label="${name(m)} löschen">×</button></td></tr>`;
+  });
+  $('protT').innerHTML=rows.length?`<table><thead><tr><th scope="col">Ton</th><th scope="col">Druck (Cent)</th><th scope="col">Zug (Cent)</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table>`:'';
+  $('protX').style.display=rows.length?'':'none';
+  let t='Taste ruhig halten – der Messwert wird automatisch notiert.',a=null;
+  if(all.length){
+    const far=all.filter(c=>Math.abs(c)>5).length;
+    t=`${all.length} ${all.length===1?'Messwert':'Messwerte'}, ${far} mit mehr als 5 Cent Abweichung.`;
+    if(all.length>=6){
+      const c=med(all),h=Math.round(S.a4*2**(c/1200)*10)/10;
+      t+=` Mittlere Lage: ${sgn(c)} Cent.`;
+      if(Math.abs(c)>2&&h>=415&&h<=466){a=h;t+=' Das ganze Instrument liegt vermutlich auf einem anderen Kammerton.'}
+    }
+  }
+  $('protS').textContent=t;
+  $('protA').style.display=a?'':'none';
+  if(a){$('protA').textContent=`Kammerton auf ${String(a).replace('.',',')} Hz setzen`;$('protA').dataset.a=a}
+}
+
 function tick(){
   an.getFloatTimeDomainData(buf);
   const r=detect(buf,ctx.sampleRate,INST[S.inst].min),now=performance.now();
   $('go').style.setProperty('--lv',Math.min(1,r.rms*6).toFixed(2));
-  if(!r.f){if(now-lastT>1500)$('read').classList.add('stale');return}
+  if(!r.f){recordEnd();if(now-lastT>1500)$('read').classList.add('stale');return}
   if(hist.length&&Math.abs(1200*Math.log2(r.f/hist[hist.length-1]))>40)hist=[];
   hist.push(r.f);if(hist.length>5)hist.shift();
   const f=[...hist].sort((a,b)=>a-b)[hist.length>>1];
   lastT=now;$('read').classList.remove('stale');
   show(f);
+  if(INST[S.inst].prot)record(lastM,r);
 }
 
 async function start(){
@@ -646,6 +782,7 @@ async function start(){
   }
 }
 function stop(){
+  recordEnd();
   clearInterval(timer);timer=null;
   stream?.getTracks().forEach(t=>t.stop());stream=null;
   ctx?.close();ctx=null;
@@ -657,7 +794,7 @@ function stop(){
 $('go').addEventListener('click',()=>{if(timer)stop();else{resume=false;playOff();start()}});
 $('play').addEventListener('click',()=>playing?playOff():playOn());
 $('inst').value=S.inst;
-$('inst').addEventListener('change',e=>{S.inst=e.target.value;lock=null;hist=[];lastM=null;save();renderPick();$('read').dataset.k='';$('note').textContent='–';showTone()});
+$('inst').addEventListener('change',e=>{recordEnd();S.inst=e.target.value;lock=null;hist=[];lastM=null;save();renderPick();$('read').dataset.k='';$('note').textContent='–';showTone()});
 $('a4').value=S.a4;
 $('a4').addEventListener('change',e=>{const v=parseFloat(String(e.target.value).replace(',','.'));if(v>=415&&v<=466){S.a4=v;save();renderPick();showTone()}else e.target.value=S.a4});
 $('pure').checked=S.pure;
@@ -674,6 +811,15 @@ $('pick').addEventListener('click',e=>{
   const el=e.target.closest('[data-n]');if(!el)return;
   const n=+el.dataset.n;lock=lock===n?null:n;hist=[];markLock();
   if(playing){if(lock==null)lastM=n;showTone()}
+});
+document.querySelectorAll('input[name=bal]').forEach(r=>{r.checked=r.value===bal;r.addEventListener('change',e=>{recordEnd();gap=!!timer;bal=e.target.value})});
+$('protT').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;delete P.d[b.dataset.del];delete P.z[b.dataset.del];runReset();saveP();renderProt()});
+$('protA').addEventListener('click',e=>{S.a4=+e.currentTarget.dataset.a;$('a4').value=S.a4;save();renderPick();showTone()});
+let askT=null;
+const askOff=()=>{clearTimeout(askT);askT=null;$('protX').textContent='Alle Messwerte löschen'};
+$('protX').addEventListener('click',()=>{
+  if(!askT){$('protX').textContent='Wirklich löschen? Nochmal tippen';askT=setTimeout(askOff,4000);return}
+  askOff();P={d:{},z:{}};runReset();saveP();renderProt();
 });
 document.addEventListener('visibilitychange',async()=>{if(timer&&document.visibilityState==='visible'){try{wake=await navigator.wakeLock?.request('screen')}catch(e){}}});
 renderPick();
