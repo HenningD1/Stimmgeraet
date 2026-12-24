@@ -221,6 +221,9 @@ details[open]::details-content{block-size:auto}
 .sw:checked::after{transform:translateX(20px);background:#fff}
 details ul{margin:0;padding-left:20px}details li+li{margin-top:8px}
 .foot{font-size:13px;color:var(--ink2)}
+.upd{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:16px}
+.upd .btn{width:auto;flex:none;padding:0 16px;color:var(--ink)}
+#updS:empty{display:none}
 .foot p{margin:0}.foot p+p{margin-top:8px}
 </style>
 <details class="card" id="setD" open>
@@ -244,7 +247,8 @@ details ul{margin:0;padding-left:20px}details li+li{margin-top:8px}
 <footer class="foot">
 <p>Die Messung läuft nur auf diesem Gerät, es wird nichts aufgezeichnet oder gesendet. Mikrofonzugriff braucht eine https-Adresse. Kein Ton zu hören? Lautstärke prüfen – am PC auch, ob Windows andere Töne während Mikrofonnutzung absenkt.</p>
 <p>Aufnahmen: Salamander Grand Piano von Alexander Holm (CC BY 3.0) sowie Samples aus „tonejs-instruments“ von N. Brosowsky (Quellen u. a. VSCO 2 und Freesound). Werden beim ersten Abspielen aus dem Internet geladen; ohne Verbindung klingt die Synthese.</p>
-<p id="ver">Version V06</p>
+<div class="upd"><p id="ver">Version V07</p><button id="upd" class="btn pl press">Nach Update suchen</button></div>
+<p id="updS" role="status"></p>
 </footer>
 
 </div>
@@ -822,6 +826,24 @@ $('protX').addEventListener('click',()=>{
   askOff();P={d:{},z:{}};runReset();saveP();renderProt();
 });
 document.addEventListener('visibilitychange',async()=>{if(timer&&document.visibilityState==='visible'){try{wake=await navigator.wakeLock?.request('screen')}catch(e){}}});
+/* Update-Suche: Seite am Browser-Zwischenspeicher vorbei laden und Versionsnummer vergleichen.
+   cache:'reload' ersetzt dabei auch die gespeicherte Kopie, danach genügt ein normales Neuladen. */
+let newV=0;
+const curV=+$('ver').textContent.match(/\d+/)[0],vv=n=>'V'+String(n).padStart(2,'0');
+$('upd').addEventListener('click',async()=>{
+  const b=$('upd'),o=$('updS');
+  if(newV){location.reload();return}
+  if(!location.protocol.startsWith('http')){o.textContent='Das ist eine lokal gespeicherte Datei. Updates gibt es nur in der Online-Version.';return}
+  b.disabled=true;b.textContent='Suche …';o.textContent='';
+  try{
+    const a=await fetch(location.href.split('#')[0],{cache:'reload',signal:AbortSignal.timeout?.(10000)});
+    const m=a.ok&&(await a.text()).match(/id="ver">Version V(\d+)/);
+    if(!m)throw 0;
+    if(+m[1]>curV){newV=+m[1];o.textContent=`${vv(newV)} ist verfügbar. Einstellungen und Messwerte bleiben erhalten.`}
+    else o.textContent='Du hast die neueste Version.';
+  }catch(e){o.textContent='Update-Suche nicht möglich. Bitte Internetverbindung prüfen.'}
+  b.disabled=false;b.textContent=newV?`${vv(newV)} jetzt laden`:'Nach Update suchen';
+});
 renderPick();
 }
 </script>
